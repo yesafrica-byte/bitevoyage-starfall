@@ -22,3 +22,21 @@
 #app.wide-portrait.inline-controls #controls>.status{grid-column:1;grid-row:1;flex-wrap:wrap;gap:2px 6px;align-items:center}
 #app.wide-portrait.inline-controls #controls>#pulse{grid-column:2;grid-row:1;min-height:36px;font-size:12px;padding:5px 7px}
 #app.wide-portrait.inline-controls #controls>.actions,#app.wide-portrait.inline-controls #controls>.hint,#app.wide-portrait.inline-controls #controls>details,#app.wide-portrait.inline-controls #controls>footer{grid-column:1/-1}
+
+/* V1.0.2: acquired powers always occupy a stable slot; wide portrait uses spare side space. */
+#abilityBar{grid-column:1/-1;display:flex;align-items:center;gap:4px;min-width:0;min-height:24px;height:24px}
+#abilityOpen{font-size:10px;min-height:23px;padding:2px 7px;flex:none;white-space:nowrap}
+#abilityChips{display:flex;align-items:center;gap:4px;min-width:0;flex:1;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;height:24px}
+#abilityChips .ability-chip{flex:none;white-space:nowrap;font-size:10px;color:#aef6e9;font-weight:750;background:#173b4b;border:1px solid #448078;padding:2px 5px;border-radius:999px;line-height:1.3}
+#abilityChips .ability-empty{font-size:10px;color:#9bb3c7;white-space:nowrap}
+#app.ability-rail #arena{position:relative}
+#app.ability-rail #abilityBar{position:absolute;right:calc(100% + 10px);top:65px;width:100px;height:auto;min-height:0;flex-direction:column;align-items:stretch;padding:7px;border:1px solid #2e5264;border-radius:12px;background:#102539}
+#app.ability-rail #abilityOpen{width:100%;min-height:28px}
+#app.ability-rail #abilityChips{flex-direction:column;align-items:stretch;height:auto;overflow:visible}
+#app.ability-rail #abilityChips .ability-chip{text-align:center;line-height:1.45}
+#app.ability-rail #abilityChips .ability-empty{text-align:center;white-space:normal}
+#abilityDialog .ability-info{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #304758;padding:7px 0;font-size:12px}
+#abilityDialog .ability-info small{display:block;font-size:10px;color:#b4cad8;margin-top:2px}
+#abilityDialog .ability-info strong{color:#a5f1da;white-space:nowrap}
+#menu input[type=range]{min-width:50px;width:45%;accent-color:#70decf}
+#menu label span{font-size:11px;color:#a5f2e6;margin-left:auto}
