@@ -40,3 +40,26 @@
 #abilityDialog .ability-info strong{color:#a5f1da;white-space:nowrap}
 #menu input[type=range]{min-width:50px;width:45%;accent-color:#70decf}
 #menu label span{font-size:11px;color:#a5f2e6;margin-left:auto}
+
+/* V1.0.3 — symmetric portrait rails, only when the board fits without shrinking. */
+#app.wide-three #arena{grid-template-columns:var(--rail) var(--board) var(--rail);grid-template-rows:auto;gap:10px;align-items:start}
+#app.wide-three #board{grid-column:2;grid-row:1;width:var(--board);margin:0}
+#app.wide-three .hud,#app.wide-three #controls{min-width:0;max-height:var(--field-h);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 3px 5px;align-content:start}
+#app.wide-three .hud{grid-column:1;grid-row:1;grid-template-columns:minmax(0,1fr);gap:7px}
+#app.wide-three .hud>div:not(.xp):not(#abilityBar){padding:4px 6px;border:1px solid #304b5c;border-radius:9px;background:#102437}
+#app.wide-three .hud small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:11px;line-height:1.25}
+#app.wide-three .hud b{font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+#app.wide-three .xp{flex-wrap:wrap;gap:4px;justify-content:space-between;padding:3px 2px}
+#app.wide-three .xp .track{flex-basis:100%;order:3}
+#app.wide-three #abilityBar{position:static;min-height:0;height:auto;padding:5px;border:1px solid #315466;border-radius:11px;background:#102539;flex-direction:column;align-items:stretch}
+#app.wide-three #abilityOpen{width:100%;min-height:32px;font-size:12px}
+#app.wide-three #abilityChips{height:auto;flex-direction:column;align-items:stretch;overflow:visible}
+#app.wide-three #abilityChips .ability-chip,#app.wide-three #abilityChips .ability-empty{text-align:center;white-space:normal;overflow-wrap:anywhere}
+#app.wide-three #controls{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:7px}
+#app.wide-three .status{flex-direction:column;gap:3px;padding:4px 5px;border:1px solid #304b5c;border-radius:9px}
+#app.wide-three #pulse{min-height:44px;padding:6px 4px;font-size:11px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+#app.wide-three .actions{display:flex;flex-direction:column;gap:5px}
+#app.wide-three .actions button{flex:auto;min-height:36px;font-size:12px;white-space:normal;line-height:1.25}
+#app.wide-three .hint{font-size:10px;text-align:left;overflow-wrap:anywhere}
+#app.wide-three details{padding:6px;font-size:10px;overflow-wrap:anywhere}
+#app.wide-three footer{flex-wrap:wrap;gap:5px;font-size:11px}
