@@ -1,11 +1,11 @@
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.Starfall=api})(globalThis,function(){
 'use strict';
-const W=480,H=640,STEP=1/60,MAX={enemies:44,shots:160,hostile:180,items:60,fx:80},VERSION=1;
+const W=480,H=640,STEP=1/60,MAX={enemies:44,shots:160,hostile:180,items:60,fx:80,drones:4},VERSION=1;
 const MODES={classic:{name:'클래식',description:'12개 섹터 · 거대 보스 4회',limit:12},endless:{name:'인피니티',description:'끝없는 편대 · 최고 점수'},survival:{name:'서바이벌',description:'180초 생존 · 탄막 회피'},boss:{name:'보스 러시',description:'5종 수호자 연속 도전',limit:5},zen:{name:'힐링',description:'실패 없는 편안한 비행'}};
 const DIFF={easy:{name:'초보',hp:1,speed:.82,fire:.75,lives:5},normal:{name:'중수',hp:1.2,speed:1,fire:1,lives:3},hard:{name:'고수',hp:1.42,speed:1.18,fire:1.25,lives:2}};
 const SHIPS={nova:{name:'NOVA',desc:'균형형 · 기본 기체',speed:335,damage:1,armor:0,cost:0,color:'#66f0ef'},swift:{name:'VEGA',desc:'고속형 · 기동력 증가',speed:440,damage:.90,armor:0,cost:100,color:'#bb9cff'},aegis:{name:'AEGIS',desc:'중장갑 · 추가 보호막',speed:280,damage:1.16,armor:1,cost:250,color:'#ffd18a'}};
 const BOSSES=[{name:'HELIX WARDEN',sub:'나선의 수호자',color:'#a499ff',kind:0},{name:'EMBER CROWN',sub:'별빛 용광로',color:'#ffb46f',kind:1},{name:'TIDAL ORACLE',sub:'중력의 파수꾼',color:'#70e1df',kind:2},{name:'ONYX MIRAGE',sub:'검은 성운',color:'#f07db9',kind:3},{name:'ZENITH PRIME',sub:'최종 경계',color:'#c9e7ff',kind:4}];
-const UPGRADES={power:{name:'광자 출력',desc:'공격력 +25%',max:5},rapid:{name:'가속 회로',desc:'연사 속도 증가',max:4},spread:{name:'분광 포드',desc:'측면 에너지탄 추가',max:3},shield:{name:'에너지 보호막',desc:'보호막 1회 회복 + 최대치 증가',max:3},drone:{name:'동행 드론',desc:'자동 보조 사격',max:2},homing:{name:'탐색 광자',desc:'적을 추적하는 보조탄',max:3},pierce:{name:'관통 코어',desc:'추가 관통 횟수 +1',max:2},magnet:{name:'흡인 필드',desc:'경험치 수집 범위 확장',max:3}};
+const UPGRADES={power:{name:'광자 출력',desc:'공격력 +25%',max:5},rapid:{name:'가속 회로',desc:'연사 속도 증가',max:4},spread:{name:'분광 포드',desc:'측면 에너지탄 추가',max:3},shield:{name:'에너지 보호막',desc:'보호막 1회 회복 + 최대치 증가',max:3},drone:{name:'동행 드론',desc:'자율 지원 편대 · 최대 4기, 3·4기는 탄막 요격',max:4},homing:{name:'탐색 광자',desc:'적을 추적하는 보조탄',max:3},pierce:{name:'관통 코어',desc:'추가 관통 횟수 +1',max:2},magnet:{name:'흡인 필드',desc:'경험치 수집 범위 확장',max:3}};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),finite=x=>Number.isFinite(x),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function hash(str){let h=2166136261;for(const c of String(str))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0||1}
 const today=(now=Date.now())=>new Date(now+32400000).toISOString().slice(0,10);
@@ -17,7 +17,7 @@ function create(o={}){
  let mode=MODES[o.mode]?o.mode:'classic',diff=DIFF[o.diff]?o.diff:'easy',daily=typeof o.daily==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.daily)?o.daily:'',p=profile(o.profile);
  if(daily){mode='classic';diff='normal'}
  let ship=daily?'nova':p.ship,tech=daily?{power:0,guard:0,pulse:0}:p.tech,seed=daily?hash('STARFALL|'+daily):((Number(o.seed)>>>0)||hash(Date.now()+'|'+mode+'|'+Math.random()));
- return {v:VERSION,id:typeof o.id==='string'?o.id:seed.toString(36)+'-'+Date.now().toString(36),seed,rng:seed,mode,diff,daily,ship,tech:{...tech},phase:'ready',time:0,wave:1,waveTime:0,spawnLeft:0,spawnClock:0,intermission:0,bossIndex:0,nextEnemyId:1,score:0,kills:0,combo:0,maxCombo:0,comboClock:0,xp:0,level:1,need:16,credits:0,lives:DIFF[diff].lives,player:{x:W/2,y:H-86,tx:W/2,ty:H-86,r:10,shield:1+SHIPS[ship].armor+tech.guard,inv:0,fire:0,drone:0,seek:0,pulse:35+tech.pulse*10},upgrades:Object.fromEntries(Object.keys(UPGRADES).map(k=>[k,0])),choices:[],enemies:[],shots:[],hostile:[],items:[],fx:[],shotsFired:0,hits:0,notice:'',noticeT:0}
+ return {v:VERSION,id:typeof o.id==='string'?o.id:seed.toString(36)+'-'+Date.now().toString(36),seed,rng:seed,mode,diff,daily,ship,tech:{...tech},phase:'ready',time:0,wave:1,waveTime:0,spawnLeft:0,spawnClock:0,intermission:0,bossIndex:0,nextEnemyId:1,score:0,kills:0,combo:0,maxCombo:0,comboClock:0,xp:0,level:1,need:16,credits:0,lives:DIFF[diff].lives,player:{x:W/2,y:H-86,tx:W/2,ty:H-86,r:10,shield:1+SHIPS[ship].armor+tech.guard,inv:0,fire:0,drone:0,seek:0,pulse:35+tech.pulse*10},upgrades:Object.fromEntries(Object.keys(UPGRADES).map(k=>[k,0])),choices:[],enemies:[],shots:[],hostile:[],items:[],fx:[],drones:[],shotsFired:0,hits:0,notice:'',noticeT:0}
 }
 function emit(a,o,max){if(a.length>=max)return false;a.push(o);return true}
 function announce(s,text){s.notice=text;s.noticeT=2}
@@ -41,14 +41,72 @@ function bossFire(s,e){let d=DIFF[s.diff],k=e.variant,phase=e.hp<e.maxHp*.5?1:0,
  if(k===3){for(let i=0;i<8;i++)fire(s,e,i*Math.PI/4-t*.64,v*(i%2?1:1.35),4);if(phase)targeted(s,e,3,.28,v*1.5)}
  if(k===4){targeted(s,e,phase?7:5,.18,v*1.3);for(let i=0;i<8;i++)fire(s,e,i*Math.PI/4+t*.7,v,4)}
 }
-function playerShot(s,x,y,vx,vy,damage,kind='beam',pierce=0){if(emit(s.shots,{x,y,vx,vy,damage,r:kind==='seek'?5:4,kind,pierce,ttl:2.8,last:-1},MAX.shots))s.shotsFired++}
+function playerShot(s,x,y,vx,vy,damage,kind='beam',pierce=0){if(emit(s.shots,{x,y,vx,vy,damage,r:kind==='seek'?5:4,kind,pierce,ttl:2.8,last:-1,hitIds:[]},MAX.shots))s.shotsFired++}
 function shoot(s){let p=s.player,u=s.upgrades,damage=SHIPS[s.ship].damage*(1+s.tech.power*.13+u.power*.25);playerShot(s,p.x,p.y-17,0,-580,damage,'beam',u.pierce);for(let i=1;i<=u.spread;i++){let v=64*i;playerShot(s,p.x-9,p.y-10,-v,-530,damage*.73,'beam',u.pierce);playerShot(s,p.x+9,p.y-10,v,-530,damage*.73,'beam',u.pierce)}}
 function choices(s){let pool=Object.keys(UPGRADES).filter(k=>s.upgrades[k]<UPGRADES[k].max),choices=[];while(pool.length&&choices.length<3)choices.push(pool.splice(Math.floor(rnd(s)*pool.length),1)[0]);return choices}
 function levelUp(s){if(s.phase!=='play'||s.xp<s.need)return;s.xp-=s.need;s.level++;s.need=Math.min(150,Math.round(s.need*1.23+3));s.choices=choices(s);if(s.choices.length)s.phase='upgrade';else{s.player.pulse=Math.min(100,s.player.pulse+25);announce(s,'최대 강화 · 펄스 충전')}}
-function upgrade(s,key){if(s.phase!=='upgrade'||!s.choices.includes(key)||!UPGRADES[key]||s.upgrades[key]>=UPGRADES[key].max)return false;s.upgrades[key]++;if(key==='shield')s.player.shield=Math.min(maxShield(s),s.player.shield+2);s.choices=[];s.phase='play';announce(s,UPGRADES[key].name+' 강화!');levelUp(s);return true}
+function upgrade(s,key){if(s.phase!=='upgrade'||!s.choices.includes(key)||!UPGRADES[key]||s.upgrades[key]>=UPGRADES[key].max)return false;s.upgrades[key]++;if(key==='drone')syncDrones(s);if(key==='shield')s.player.shield=Math.min(maxShield(s),s.player.shield+2);s.choices=[];s.phase='play';announce(s,UPGRADES[key].name+' 강화!');levelUp(s);return true}
 function hitPlayer(s){let p=s.player;if(p.inv>0)return;if(s.mode==='zen'){p.inv=1.1;burst(s,p.x,p.y,'#8ffff1');return}if(p.shield>0){p.shield--;p.inv=1.25;announce(s,'보호막 충격');burst(s,p.x,p.y,'#77f2ef');return}s.lives--;s.combo=0;p.inv=2;s.hostile=[];burst(s,p.x,p.y,'#ffb184',true);if(s.lives<=0)s.phase='over';else{s.player.shield=1;announce(s,'기체 회복 · '+s.lives+'기 남음')}}
 function kill(s,e){if(e.dead)return;e.dead=true;s.kills++;s.combo=s.comboClock>0?s.combo+1:1;s.comboClock=2.6;s.maxCombo=Math.max(s.maxCombo,s.combo);let base=e.kind==='boss'?1200:e.kind==='brute'?110:65;s.score+=Math.round(base*(1+Math.min(20,s.combo)*.06));s.credits+=e.kind==='boss'?22:1;s.player.pulse=Math.min(100,s.player.pulse+(e.kind==='boss'?25:4));burst(s,e.x,e.y,e.kind==='boss'?BOSSES[e.variant].color:'#74edda',e.kind==='boss');let n=e.kind==='boss'?8:e.kind==='brute'?3:1;for(let i=0;i<n;i++)emit(s.items,{x:e.x+(rnd(s)-.5)*28,y:e.y+(rnd(s)-.5)*15,v:e.kind==='boss'?5:3,age:0},MAX.items);if(e.kind==='boss'){s.hostile=[];s.player.shield=Math.min(maxShield(s),s.player.shield+1);announce(s,'수호자 격파!')}}
-function damage(s,e,n){if(e.dead)return;e.hp-=n;s.hits++;if(e.hp<=0)kill(s,e)}
+function impact(s,x,y,color='#ffe5aa',big=false){
+ // Cosmetic particles never consume the gameplay RNG. Reserve 20 FX slots for explosions.
+ if(s.fx.length>=MAX.fx-20)return;
+ const life=big?.26:.19;
+ emit(s.fx,{kind:'impact',x,y,color,life,max:life,size:big?24:14,seed:(Math.sin(x*12.9898+y*78.233+s.time*5)*43758.5453)%6.283},MAX.fx);
+}
+function damage(s,e,n,point){if(e.dead)return;e.hp-=n;s.hits++;e.hitFlash=.11;
+ if(point){let dx=point.x-e.x,dy=point.y-e.y,d=Math.hypot(dx,dy)||1,r=Math.min(d,e.r*.93);impact(s,e.x+dx/d*r,e.y+dy/d*r,point.kind==='drone'?'#83ffdc':point.kind==='seek'?'#e2b8ff':'#fff0b7',e.kind==='boss')}
+ if(e.hp<=0)kill(s,e)
+}
+// Return the earliest point of contact along this frame's projectile segment.
+function segmentHit(x,y,ex,ey,cx,cy,r){
+ const dx=ex-x,dy=ey-y,ox=x-cx,oy=y-cy,A=dx*dx+dy*dy,C=ox*ox+oy*oy-r*r;
+ if(C<=0)return 0;if(A<1e-12)return null;const B=ox*dx+oy*dy,D=B*B-A*C;if(D<0)return null;
+ const t=(-B-Math.sqrt(D))/A;return t>=0&&t<=1?t:null;
+}
+const DRONE_SLOTS=[[-31,7],[31,7],[-46,41],[46,41]];
+function syncDrones(s){
+ if(!Array.isArray(s.drones))s.drones=[];
+ const n=clamp(s.upgrades.drone||0,0,4),p=s.player;
+ s.drones.length=Math.min(n,s.drones.length);
+ for(let i=s.drones.length;i<n;i++){
+  const slot=DRONE_SLOTS[i];s.drones.push({x:clamp(p.x+slot[0],12,W-12),y:clamp(p.y+slot[1],15,H-14),vx:0,vy:0,aim:-Math.PI/2,fire:.1+i*.09,target:-1,role:'escort'});
+ }
+}
+function updateDrones(s,dt){
+ syncDrones(s);const p=s.player,assigned=new Set();
+ for(let i=0;i<s.drones.length;i++){
+   const a=s.drones[i],support=i>=2,side=i%2?1:-1,slot=DRONE_SLOTS[i],reach=support?170:120;
+   let tx=p.x+slot[0]+Math.sin(s.time*3+i)*4,ty=p.y+slot[1]+Math.cos(s.time*3+i)*3;
+   let target=null,priority=-Infinity,orb=null,closest=150;
+   if(support){for(const b of s.hostile){if(b.dead)continue;const n=distance(b,p);
+     // Only a nearby incoming game projectile, and only the support wing, can be intercepted.
+     if(n<closest&&(p.x-b.x)*b.vx+(p.y-b.y)*b.vy>0){closest=n;orb=b}
+   }}
+   if(!orb){for(const e of s.enemies){if(e.dead||e.y<0||e.y>H+15)continue;let range=distance(e,p);if(range>(support?255:220))continue;
+     let rank=190-distance(e,a)*.55+(e.id===a.target?18:0)+(e.x-p.x)*side*.12+(support&&e.y>p.y-75?34:0)-(assigned.has(e.id)?80:0);
+     if(rank>priority){target=e;priority=rank;}
+   }}
+   if(orb){tx=orb.x;ty=orb.y;a.role='guard';a.target=-1;a.aim=Math.atan2(orb.y-a.y,orb.x-a.x)}
+   else if(target){assigned.add(target.id);a.target=target.id;a.role='pursuit';const ang=Math.atan2(target.y-p.y,target.x-p.x);
+     tx=target.x-Math.cos(ang)*34+side*16;ty=target.y-Math.sin(ang)*34;
+   }else{a.target=-1;a.role=distance(a,{x:tx,y:ty})>18?'return':'escort';}
+   let dx=tx-p.x,dy=ty-p.y,n=Math.hypot(dx,dy);if(n>reach){tx=p.x+dx/n*reach;ty=p.y+dy/n*reach}
+   tx=clamp(tx,12,W-12);ty=clamp(ty,15,H-14);dx=tx-a.x;dy=ty-a.y;n=Math.hypot(dx,dy);let speed=Math.min(support?292:265,n*7),f=Math.min(1,dt*11);
+   a.vx+=(n?dx/n*speed-a.vx:-a.vx)*f;a.vy+=(n?dy/n*speed-a.vy:-a.vy)*f;
+   a.x=clamp(a.x+a.vx*dt,12,W-12);a.y=clamp(a.y+a.vy*dt,15,H-14);
+   // Prevent the wing from being left behind during a fast player movement.
+   dx=a.x-p.x;dy=a.y-p.y;n=Math.hypot(dx,dy);if(n>reach+18){a.x=p.x+dx/n*(reach+18);a.y=p.y+dy/n*(reach+18)}
+   a.x=clamp(a.x,12,W-12);a.y=clamp(a.y,15,H-14);
+   if(target)a.aim=Math.atan2(target.y-a.y,target.x-a.x);
+   else if(orb)a.aim=Math.atan2(orb.y-a.y,orb.x-a.x);
+   else a.aim=-Math.PI/2;
+   a.fire=Math.max(0,a.fire-dt);
+   if(orb&&!orb.dead&&distance(a,orb)<27&&a.fire<=0){orb.dead=true;impact(s,orb.x,orb.y,'#8ffff1');a.fire=1.05;}
+   else if(target&&!target.dead&&a.fire<=0){playerShot(s,a.x+Math.cos(a.aim)*9,a.y+Math.sin(a.aim)*9,Math.cos(a.aim)*455,Math.sin(a.aim)*455,support?.67:.76,'drone',0);a.fire=support?.54:.45;}
+   else if(!target&&!orb&&s.enemies.some(e=>!e.dead&&e.y<a.y)&&a.fire<=0){playerShot(s,a.x,a.y-9,0,-475,.65,'drone',0);a.fire=support?.62:.5;}
+ }
+}
 function pulse(s){if(s.phase!=='play'||s.player.pulse<100)return false;s.player.pulse=0;s.player.inv=Math.max(s.player.inv,1.2);s.hostile=[];for(const e of s.enemies)damage(s,e,e.kind==='boss'?16:12);burst(s,W/2,H*.58,'#81fff1',true);announce(s,'NOVA PULSE · 탄막 소거');return true}
 function finishWave(s){if(s.phase!=='play')return;let win=(s.daily&&s.wave>=6)||(s.mode==='classic'&&s.wave>=12)||(s.mode==='boss'&&s.wave>=5);if(win){s.phase='clear';s.score+=500+s.lives*100;return}s.wave++;s.player.pulse=Math.min(100,s.player.pulse+12);s.player.shield=Math.min(maxShield(s),s.player.shield+1);s.intermission=1.25;s.spawnLeft=0;s.hostile=[];announce(s,'SECTOR '+s.wave+' 준비')}
 function step(s,dt=STEP){
@@ -56,16 +114,26 @@ function step(s,dt=STEP){
  if(s.intermission>0){s.intermission-=dt;if(s.intermission<=0)beginWave(s)}
  else if(s.spawnLeft>0){s.spawnClock-=dt;if(s.spawnClock<=0){spawn(s);s.spawnLeft--;s.spawnClock=Math.max(.18,.66-Math.min(s.wave,30)*.012)/d.fire}}
  p.fire-=dt;if(p.fire<=0){shoot(s);p.fire=Math.max(.085,.245-u.rapid*.032)}
- p.drone-=dt;if(u.drone>0&&p.drone<=0){for(let i=0;i<u.drone;i++)playerShot(s,p.x+(i?25:-25),p.y-3,0,-500,.85,'drone',0);p.drone=.37}
+ p.drone=0;
  p.seek-=dt;if(u.homing>0&&p.seek<=0){playerShot(s,p.x,p.y-10,0,-350,.95+u.homing*.45,'seek',0);p.seek=Math.max(.25,.87-u.homing*.16)}
- for(const e of s.enemies){if(e.dead)continue;e.age+=dt;let speed=d.speed;if(e.kind==='boss'){e.y=Math.min(117,e.y+dt*83);e.x=W/2+Math.sin(e.age*(e.variant===3?.95:.62))*((e.variant===1)?95:124);if(e.y>=100){e.fire-=dt;if(e.fire<=0){bossFire(s,e);e.fire=Math.max(.38,(e.hp<e.maxHp*.5?.77:1.1)/d.fire)}}}else{
+ for(const e of s.enemies){if(e.dead)continue;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);e.age+=dt;let speed=d.speed;if(e.kind==='boss'){e.y=Math.min(117,e.y+dt*83);e.x=W/2+Math.sin(e.age*(e.variant===3?.95:.62))*((e.variant===1)?95:124);if(e.y>=100){e.fire-=dt;if(e.fire<=0){bossFire(s,e);e.fire=Math.max(.38,(e.hp<e.maxHp*.5?.77:1.1)/d.fire)}}}else{
  let target=e.baseY;e.y+=dt*(e.kind==='brute'?69:95)*speed;if(e.age<2.5)e.y=Math.min(target,e.y);if(e.age>=2.5)e.y+=dt*22*speed;
  e.x=clamp(e.baseX+Math.sin(e.age*(e.pattern===1?1.6:1.05)+e.seed)*(e.pattern===2?48:30),e.r,W-e.r);if(e.y>H+30){e.dead=true;continue}
  e.fire-=dt;if(e.y>24&&e.y<H-75&&e.fire<=0){targeted(s,e,e.kind==='brute'?3:1,.22,(e.kind==='orb'?178:147)*speed);e.fire=(e.kind==='brute'?1.8:2.7)/d.fire}
  if(distance(e,p)<e.r+p.r){hitPlayer(s);e.dead=true}
  }}
- for(const b of s.shots){b.ttl-=dt;if(b.kind==='seek'){let target=null,near=780;for(const e of s.enemies){if(e.dead)continue;let n=distance(e,b);if(n<near){near=n;target=e}}if(target){let a=Math.atan2(target.y-b.y,target.x-b.x);b.vx+=(Math.cos(a)*420-b.vx)*Math.min(1,dt*6);b.vy+=(Math.sin(a)*420-b.vy)*Math.min(1,dt*6)}}b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<-20||b.x>W+20||b.y<-25||b.y>H+25||b.ttl<=0){b.dead=true;continue}for(let i=0;i<s.enemies.length;i++){let e=s.enemies[i];if(e.dead||b.last===e.id)continue;if(distance(e,b)<e.r+b.r){damage(s,e,b.damage);b.last=e.id;if(b.pierce>0)b.pierce--;else{b.dead=true;break}}}}
- for(const b of s.hostile){b.x+=b.vx*dt;b.y+=b.vy*dt;b.ttl-=dt;if(b.ttl<=0||b.x<-24||b.x>W+24||b.y<-30||b.y>H+25){b.dead=true;continue}if(distance(b,p)<b.r+p.r){b.dead=true;hitPlayer(s)}}
+ updateDrones(s,dt);
+ for(const b of s.shots){
+  if(b.dead)continue;b.ttl-=dt;if(b.ttl<=0){b.dead=true;continue}
+  if(b.kind==='seek'){let target=null,near=780;for(const e of s.enemies){if(e.dead)continue;let n=distance(e,b);if(n<near){near=n;target=e}}if(target){let a=Math.atan2(target.y-b.y,target.x-b.x);b.vx+=(Math.cos(a)*420-b.vx)*Math.min(1,dt*6);b.vy+=(Math.sin(a)*420-b.vy)*Math.min(1,dt*6)}}
+  const x=b.x,y=b.y,ex=x+b.vx*dt,ey=y+b.vy*dt;let contacts=[];
+  if(!Array.isArray(b.hitIds))b.hitIds=b.last>=0?[b.last]:[];
+  for(const e of s.enemies){if(e.dead||b.hitIds.includes(e.id))continue;let t=segmentHit(x,y,ex,ey,e.x,e.y,e.r+b.r);if(t!==null)contacts.push({t,e})}
+  contacts.sort((a,z)=>a.t-z.t||a.e.id-z.e.id);
+  for(const {t,e} of contacts){if(e.dead)continue;const point={x:x+(ex-x)*t,y:y+(ey-y)*t,kind:b.kind};damage(s,e,b.damage,point);b.last=e.id;b.hitIds.push(e.id);if(b.pierce>0)b.pierce--;else{b.x=point.x;b.y=point.y;b.dead=true;break}}
+  if(!b.dead){b.x=ex;b.y=ey;if(b.x<-20||b.x>W+20||b.y<-25||b.y>H+25)b.dead=true}
+ }
+ for(const b of s.hostile){if(b.dead)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.ttl-=dt;if(b.ttl<=0||b.x<-24||b.x>W+24||b.y<-30||b.y>H+25){b.dead=true;continue}if(distance(b,p)<b.r+p.r){b.dead=true;hitPlayer(s)}}
  for(const item of s.items){item.age+=dt;let n=distance(item,p),r=92+u.magnet*62;if(n<r||item.age>4.5){let a=Math.atan2(p.y-item.y,p.x-item.x),v=200+u.magnet*30;item.x+=Math.cos(a)*v*dt;item.y+=Math.sin(a)*v*dt}else item.y+=38*dt;if(distance(item,p)<20){item.dead=true;s.xp+=item.v}else if(item.age>10||item.y>H+20){item.dead=true;s.xp+=Math.floor(item.v/2)}}
  for(const f of s.fx)f.life-=dt;s.enemies=s.enemies.filter(x=>!x.dead);s.shots=s.shots.filter(x=>!x.dead);s.hostile=s.hostile.filter(x=>!x.dead);s.items=s.items.filter(x=>!x.dead);s.fx=s.fx.filter(x=>x.life>0);
  if(s.phase!=='play')return;if(s.mode==='survival'&&s.time>=180){s.phase='clear';s.score+=1000;return}levelUp(s);if(s.phase==='play'&&!s.intermission&&!s.spawnLeft&&!s.enemies.length)finishWave(s)
@@ -73,7 +141,7 @@ function step(s,dt=STEP){
 function snapshot(s){return JSON.parse(JSON.stringify({...s,fx:[]}))}
 function restore(raw){try{
  if(!raw||raw.v!==1||!MODES[raw.mode]||!DIFF[raw.diff]||!SHIPS[raw.ship]||!['ready','play','upgrade','clear','over'].includes(raw.phase)||!Number.isInteger(raw.wave)||raw.wave<1||raw.wave>100000||typeof raw.id!=='string'||raw.id.length>80)return null;
- const s=JSON.parse(JSON.stringify(raw));if(!Number.isInteger(s.seed)||s.seed<1||s.seed>4294967295||!Number.isInteger(s.rng)||s.rng<1||s.rng>4294967295)return null;for(const n of ['time','waveTime','spawnLeft','spawnClock','intermission','bossIndex','nextEnemyId','score','kills','combo','maxCombo','comboClock','xp','level','need','credits','lives','noticeT','shotsFired','hits'])if(!finite(s[n])||Math.abs(s[n])>1e9)return null;
+ const s=JSON.parse(JSON.stringify(raw));if(!('drones' in s))s.drones=[];if(!Number.isInteger(s.seed)||s.seed<1||s.seed>4294967295||!Number.isInteger(s.rng)||s.rng<1||s.rng>4294967295)return null;for(const n of ['time','waveTime','spawnLeft','spawnClock','intermission','bossIndex','nextEnemyId','score','kills','combo','maxCombo','comboClock','xp','level','need','credits','lives','noticeT','shotsFired','hits'])if(!finite(s[n])||Math.abs(s[n])>1e9)return null;
  if(s.time<0||s.score<0||s.level<1||s.lives<0||s.need<1||s.spawnLeft<0||s.spawnLeft>24)return null;
  if(!s.player||!['x','y','tx','ty','r','shield','inv','fire','drone','seek','pulse'].every(k=>finite(s.player[k])&&Math.abs(s.player[k])<100000)||s.player.x<0||s.player.x>W||s.player.y<0||s.player.y>H||s.player.pulse<0||s.player.pulse>100)return null;
  for(const [k,cap] of Object.entries(MAX)){if(!Array.isArray(s[k])||s[k].length>cap||!s[k].every(x=>x&&finite(x.x)&&finite(x.y)&&Math.abs(x.x)<3000&&Math.abs(x.y)<3000))return null}
@@ -82,7 +150,10 @@ function restore(raw){try{
  if(!s.upgrades||!Object.keys(UPGRADES).every(k=>Number.isInteger(s.upgrades[k])&&s.upgrades[k]>=0&&s.upgrades[k]<=UPGRADES[k].max)||!s.tech||!['power','guard','pulse'].every(k=>Number.isInteger(s.tech[k])&&s.tech[k]>=0&&s.tech[k]<=3))return null;
  if(!Array.isArray(s.choices)||s.choices.length>3||!s.choices.every(k=>UPGRADES[k]&&s.upgrades[k]<UPGRADES[k].max)||s.phase==='upgrade'&&!s.choices.length)return null;
  if(s.daily&&(!/^\d{4}-\d{2}-\d{2}$/.test(s.daily)||s.mode!=='classic'||s.diff!=='normal'||s.ship!=='nova'||Object.values(s.tech).some(x=>x)))return null;
- s.fx=[];return s
+ if(!s.drones.every(a=>['x','y','vx','vy','aim','fire'].every(k=>finite(a[k])&&Math.abs(a[k])<3000)&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H&&Number.isInteger(a.target)&&['escort','pursuit','guard','return'].includes(a.role)))return null;
+ for(const b of s.shots){if(!('hitIds' in b))b.hitIds=b.last>=0?[b.last]:[];if(!Array.isArray(b.hitIds)||b.hitIds.length>3||!b.hitIds.every(Number.isSafeInteger)||new Set(b.hitIds).size!==b.hitIds.length)return null;}
+ for(const e of s.enemies)if('hitFlash' in e&&(!finite(e.hitFlash)||e.hitFlash<0||e.hitFlash>.11))return null;
+ syncDrones(s);s.fx=[];return s
  }catch{return null}}
 function record(p,s){if(!['clear','over'].includes(s.phase)||p.completed.includes(s.id))return false; if(s.time<1)return false;let k=s.daily?'daily|'+s.daily:s.mode+'|'+s.diff,r=p.records[k]||{best:0,wave:0,runs:0,wins:0,combo:0};r.best=Math.max(r.best,s.score);r.wave=Math.max(r.wave,s.wave);r.combo=Math.max(r.combo,s.maxCombo);r.runs++;if(s.phase==='clear'){r.wins++;p.totalWins++}p.records[k]=r;p.totalRuns++;p.totalKills+=s.kills;p.credits=money(p.credits+Math.min(400,s.credits+(s.phase==='clear'?30:0)));p.completed.push(s.id);p.completed=p.completed.slice(-100);return true}
 return {W,H,STEP,MAX,MODES,DIFF,SHIPS,BOSSES,UPGRADES,clamp,hash,today,profile,buy,create,start,step,setTarget,upgrade,pulse,snapshot,restore,record,maxShield};

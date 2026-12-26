@@ -1,1 +1,1 @@
-globalThis.StarfallConfig=Object.freeze({version:'1.0.0',blog:'https://www.bitevoyage.com/2026/12/online-space-shooter-starfall-infinity-free.html',anchor:'#starfall-play',repo:'https://yesafrica-byte.github.io/bitevoyage-starfall/'});
+globalThis.StarfallConfig=Object.freeze({version:'1.1.0',blog:'https://www.bitevoyage.com/2026/12/online-space-shooter-starfall-infinity-free.html',anchor:'#starfall-play',repo:'https://yesafrica-byte.github.io/bitevoyage-starfall/'});

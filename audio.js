@@ -1,6 +1,6 @@
 /* Original procedural soundtrack and synthesized game feedback. No fetched assets. */
 (function(root,factory){if(typeof module==='object')module.exports=factory;else root.StarfallAudio=factory})(globalThis,function(AudioCtor){
-'use strict';let ctx=null,fxBus=null,musicBus=null,enabled=true,fxOn=true,musicOn=true,fxVolume=.55,musicVolume=.27,next=0,step=0,playing=false,voices=new Set(),musicVoices=new Set(),lastShot=-10,noise=null;
+'use strict';let ctx=null,fxBus=null,musicBus=null,enabled=true,fxOn=true,musicOn=true,fxVolume=.55,musicVolume=.27,next=0,step=0,playing=false,voices=new Set(),musicVoices=new Set(),lastShot=-10,lastHit=-10,noise=null;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),midi=n=>440*Math.pow(2,(n-69)/12);
 function gain(bus,val){if(bus)bus.gain.setTargetAtTime(val,ctx.currentTime,.025)}
 function config(p={}){enabled=p.sound!==false;fxOn=p.effects!==false;musicOn=p.music!==false;fxVolume=clamp(Number(p.sfxVolume??55)||0,0,100)/100;musicVolume=clamp(Number(p.musicVolume??27)||0,0,100)/100;if(ctx){gain(fxBus,enabled&&fxOn?fxVolume:0);gain(musicBus,enabled&&musicOn&&playing?musicVolume:0);if(!enabled||!musicOn)stopMusic()}}
@@ -10,6 +10,7 @@ function note(freq,endFreq,dur,amp,type='sine',delay=0,bus=fxBus){if(!ctx||ctx.s
 function rumble(dur=.23,amp=.11,cut=450){if(!ctx||ctx.state!=='running'||voices.size>=46)return;try{if(!noise){let count=Math.floor(ctx.sampleRate*.45);noise=ctx.createBuffer(1,count,ctx.sampleRate);let data=noise.getChannelData(0),v=0;for(let i=0;i<count;i++){v=.55*v+(Math.random()*2-1)*.45;data[i]=v}}let src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain(),n=ctx.currentTime;src.buffer=noise;filter.type='lowpass';filter.frequency.setValueAtTime(cut,n);filter.frequency.exponentialRampToValueAtTime(80,n+dur);g.gain.setValueAtTime(amp,n);g.gain.exponentialRampToValueAtTime(.0001,n+dur);src.connect(filter);filter.connect(g);g.connect(fxBus);let rec=track(src,g,false),cleanup=src.onended;src.onended=()=>{cleanup();try{filter.disconnect()}catch{}};src.start(n);src.stop(n+dur)}catch{}}
 function effect(type,arg=0){if(!enabled||!fxOn||!ctx||ctx.state!=='running')return;switch(type){
 case 'shot':if(ctx.currentTime-lastShot<.11)return;lastShot=ctx.currentTime;note(580+Math.min(arg,5)*40,240,.065,.025,'triangle');break;
+case 'hit':if(ctx.currentTime-lastHit<.10)return;lastHit=ctx.currentTime;note(950,410,.055,.035,'triangle');break;
 case 'kill':note(360+Math.min(20,arg)*22,110,.105,.075,'triangle');note(110,57,.12,.038,'sine');break;
 case 'shield':note(760,280,.13,.065,'sine');note(310,540,.11,.035,'triangle',.03);break;
 case 'life':rumble(.25,.17,500);note(145,38,.28,.12,'triangle');break;
