@@ -6,6 +6,8 @@ const DIFF={easy:{name:'초보',hp:1,speed:.82,fire:.75,lives:5},normal:{name:'�
 const SHIPS={nova:{name:'NOVA',desc:'균형형 · 기본 기체',speed:335,damage:1,armor:0,cost:0,color:'#66f0ef'},swift:{name:'VEGA',desc:'고속형 · 기동력 증가',speed:440,damage:.90,armor:0,cost:100,color:'#bb9cff'},aegis:{name:'AEGIS',desc:'중장갑 · 추가 보호막',speed:280,damage:1.16,armor:1,cost:250,color:'#ffd18a'}};
 const BOSSES=[{name:'HELIX WARDEN',sub:'나선의 수호자',color:'#a499ff',kind:0},{name:'EMBER CROWN',sub:'별빛 용광로',color:'#ffb46f',kind:1},{name:'TIDAL ORACLE',sub:'중력의 파수꾼',color:'#70e1df',kind:2},{name:'ONYX MIRAGE',sub:'검은 성운',color:'#f07db9',kind:3},{name:'ZENITH PRIME',sub:'최종 경계',color:'#c9e7ff',kind:4}];
 const UPGRADES={power:{name:'광자 출력',desc:'공격력 +25%',max:5},rapid:{name:'가속 회로',desc:'연사 속도 증가',max:4},spread:{name:'분광 포드',desc:'측면 에너지탄 추가',max:3},shield:{name:'에너지 보호막',desc:'보호막 1회 회복 + 최대치 증가',max:3},drone:{name:'동행 드론',desc:'자율 지원 편대 · 최대 4기, 3·4기는 탄막 요격',max:4},homing:{name:'탐색 광자',desc:'적을 추적하는 보조탄',max:3},pierce:{name:'관통 코어',desc:'추가 관통 횟수 +1',max:2},magnet:{name:'흡인 필드',desc:'경험치 수집 범위 확장',max:3}};
+// Distinct color AND short label/symbol keep the rare crystal readable without clutter.
+const CRYSTALS={power:{label:'공격',color:'#ffb184',symbol:'↑'},rapid:{label:'연사',color:'#f8c96a',symbol:'»'},spread:{label:'확산',color:'#8bedff',symbol:'↗'},shield:{label:'보호막',color:'#80b6ff',symbol:'⬡'},drone:{label:'드론',color:'#c4a7ff',symbol:'✦'},homing:{label:'추적',color:'#f3a4da',symbol:'◎'},pierce:{label:'관통',color:'#e4ecff',symbol:'➤'},magnet:{label:'흡인',color:'#8df1b0',symbol:'∩'},bonus:{label:'보너스',color:'#ffd985',symbol:'+'}};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),finite=x=>Number.isFinite(x),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function hash(str){let h=2166136261;for(const c of String(str))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0||1}
 const today=(now=Date.now())=>new Date(now+32400000).toISOString().slice(0,10);
@@ -17,7 +19,7 @@ function create(o={}){
  let mode=MODES[o.mode]?o.mode:'classic',diff=DIFF[o.diff]?o.diff:'easy',daily=typeof o.daily==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.daily)?o.daily:'',p=profile(o.profile);
  if(daily){mode='classic';diff='normal'}
  let ship=daily?'nova':p.ship,tech=daily?{power:0,guard:0,pulse:0}:p.tech,seed=daily?hash('STARFALL|'+daily):((Number(o.seed)>>>0)||hash(Date.now()+'|'+mode+'|'+Math.random()));
- return {v:VERSION,id:typeof o.id==='string'?o.id:seed.toString(36)+'-'+Date.now().toString(36),seed,rng:seed,mode,diff,daily,ship,tech:{...tech},phase:'ready',time:0,wave:1,waveTime:0,spawnLeft:0,spawnClock:0,intermission:0,bossIndex:0,nextEnemyId:1,score:0,kills:0,combo:0,maxCombo:0,comboClock:0,xp:0,level:1,need:16,credits:0,lives:DIFF[diff].lives,player:{x:W/2,y:H-86,tx:W/2,ty:H-86,r:10,shield:1+SHIPS[ship].armor+tech.guard,inv:0,fire:0,drone:0,seek:0,pulse:35+tech.pulse*10},upgrades:Object.fromEntries(Object.keys(UPGRADES).map(k=>[k,0])),choices:[],enemies:[],shots:[],hostile:[],items:[],fx:[],drones:[],shotsFired:0,hits:0,notice:'',noticeT:0}
+ return {v:VERSION,id:typeof o.id==='string'?o.id:seed.toString(36)+'-'+Date.now().toString(36),seed,rng:seed,mode,diff,daily,ship,tech:{...tech},phase:'ready',time:0,wave:1,waveTime:0,spawnLeft:0,spawnClock:0,intermission:0,bossIndex:0,nextEnemyId:1,score:0,kills:0,combo:0,maxCombo:0,comboClock:0,xp:0,level:1,need:16,credits:0,lives:DIFF[diff].lives,player:{x:W/2,y:H-86,tx:W/2,ty:H-86,r:10,shield:1+SHIPS[ship].armor+tech.guard,inv:0,fire:0,drone:0,seek:0,pulse:35+tech.pulse*10},upgrades:Object.fromEntries(Object.keys(UPGRADES).map(k=>[k,0])),choices:[],enemies:[],shots:[],hostile:[],items:[],fx:[],drones:[],crystals:0,boost:null,shotsFired:0,hits:0,notice:'',noticeT:0}
 }
 function emit(a,o,max){if(a.length>=max)return false;a.push(o);return true}
 function announce(s,text){s.notice=text;s.noticeT=2}
@@ -45,9 +47,35 @@ function playerShot(s,x,y,vx,vy,damage,kind='beam',pierce=0){if(emit(s.shots,{x,
 function shoot(s){let p=s.player,u=s.upgrades,damage=SHIPS[s.ship].damage*(1+s.tech.power*.13+u.power*.25);playerShot(s,p.x,p.y-17,0,-580,damage,'beam',u.pierce);for(let i=1;i<=u.spread;i++){let v=64*i;playerShot(s,p.x-9,p.y-10,-v,-530,damage*.73,'beam',u.pierce);playerShot(s,p.x+9,p.y-10,v,-530,damage*.73,'beam',u.pierce)}}
 function choices(s){let pool=Object.keys(UPGRADES).filter(k=>s.upgrades[k]<UPGRADES[k].max),choices=[];while(pool.length&&choices.length<3)choices.push(pool.splice(Math.floor(rnd(s)*pool.length),1)[0]);return choices}
 function levelUp(s){if(s.phase!=='play'||s.xp<s.need)return;s.xp-=s.need;s.level++;s.need=Math.min(150,Math.round(s.need*1.23+3));s.choices=choices(s);if(s.choices.length)s.phase='upgrade';else{s.player.pulse=Math.min(100,s.player.pulse+25);announce(s,'최대 강화 · 펄스 충전')}}
-function upgrade(s,key){if(s.phase!=='upgrade'||!s.choices.includes(key)||!UPGRADES[key]||s.upgrades[key]>=UPGRADES[key].max)return false;s.upgrades[key]++;if(key==='drone')syncDrones(s);if(key==='shield')s.player.shield=Math.min(maxShield(s),s.player.shield+2);s.choices=[];s.phase='play';announce(s,UPGRADES[key].name+' 강화!');levelUp(s);return true}
+function gainUpgrade(s,key,source){
+ if(!Object.hasOwn(UPGRADES,key)||s.upgrades[key]>=UPGRADES[key].max)return false;
+ s.upgrades[key]++;if(key==='drone')syncDrones(s);if(key==='shield')s.player.shield=Math.min(maxShield(s),s.player.shield+2);
+ s.boost={key,level:s.upgrades[key],at:s.time,source};refreshCrystals(s);return true;
+}
+function upgrade(s,key){if(s.phase!=='upgrade'||!s.choices.includes(key)||!gainUpgrade(s,key,'level'))return false;s.choices=[];s.phase='play';levelUp(s);return true}
+function refreshCrystals(s){
+ // A crystal that becomes obsolete due to a level-up changes appearance AND reward before pickup.
+ for(const item of s.items)if(item.reward&&item.reward!=='bonus'&&s.upgrades[item.reward]>=UPGRADES[item.reward].max)item.reward='bonus';
+}
+function dropCrystal(s,e){
+ // Use an independent deterministic hash: no extra calls to the original gameplay RNG.
+ if(s.items.length>=MAX.items||s.items.some(a=>a.reward&&!a.dead))return;
+ if(e.kind==='boss'&&((s.daily&&s.wave>=6)||(s.mode==='classic'&&s.wave>=12)||(s.mode==='boss'&&s.wave>=5)))return;
+ const h=hash([s.seed,e.id,'crystal-v120'].join('|'));
+ if(e.kind!=='boss'&&(h%1000)>=(e.kind==='brute'?55:30))return;
+ const pool=Object.keys(UPGRADES).filter(k=>s.upgrades[k]<UPGRADES[k].max);
+ const reward=pool.length?pool[hash(h+'|type')%pool.length]:'bonus';
+ emit(s.items,{x:clamp(e.x,17,W-17),y:clamp(e.y+14,42,H-26),v:0,age:0,reward},MAX.items);
+}
+function collectCrystal(s,item){
+ if(s.phase!=='play')return;let key=item.reward;
+ if(key!=='bonus'&&!gainUpgrade(s,key,'crystal'))key='bonus';
+ if(key==='bonus'){s.score+=500;s.boost={key,level:500,at:s.time,source:'crystal'};}
+ s.crystals++; // Count only collected rare crystals, never ordinary XP or expired specials.
+ impact(s,s.player.x,s.player.y,CRYSTALS[key].color,true);
+}
 function hitPlayer(s){let p=s.player;if(p.inv>0)return;if(s.mode==='zen'){p.inv=1.1;burst(s,p.x,p.y,'#8ffff1');return}if(p.shield>0){p.shield--;p.inv=1.25;announce(s,'보호막 충격');burst(s,p.x,p.y,'#77f2ef');return}s.lives--;s.combo=0;p.inv=2;s.hostile=[];burst(s,p.x,p.y,'#ffb184',true);if(s.lives<=0)s.phase='over';else{s.player.shield=1;announce(s,'기체 회복 · '+s.lives+'기 남음')}}
-function kill(s,e){if(e.dead)return;e.dead=true;s.kills++;s.combo=s.comboClock>0?s.combo+1:1;s.comboClock=2.6;s.maxCombo=Math.max(s.maxCombo,s.combo);let base=e.kind==='boss'?1200:e.kind==='brute'?110:65;s.score+=Math.round(base*(1+Math.min(20,s.combo)*.06));s.credits+=e.kind==='boss'?22:1;s.player.pulse=Math.min(100,s.player.pulse+(e.kind==='boss'?25:4));burst(s,e.x,e.y,e.kind==='boss'?BOSSES[e.variant].color:'#74edda',e.kind==='boss');let n=e.kind==='boss'?8:e.kind==='brute'?3:1;for(let i=0;i<n;i++)emit(s.items,{x:e.x+(rnd(s)-.5)*28,y:e.y+(rnd(s)-.5)*15,v:e.kind==='boss'?5:3,age:0},MAX.items);if(e.kind==='boss'){s.hostile=[];s.player.shield=Math.min(maxShield(s),s.player.shield+1);announce(s,'수호자 격파!')}}
+function kill(s,e){if(e.dead)return;e.dead=true;s.kills++;s.combo=s.comboClock>0?s.combo+1:1;s.comboClock=2.6;s.maxCombo=Math.max(s.maxCombo,s.combo);let base=e.kind==='boss'?1200:e.kind==='brute'?110:65;s.score+=Math.round(base*(1+Math.min(20,s.combo)*.06));s.credits+=e.kind==='boss'?22:1;s.player.pulse=Math.min(100,s.player.pulse+(e.kind==='boss'?25:4));burst(s,e.x,e.y,e.kind==='boss'?BOSSES[e.variant].color:'#74edda',e.kind==='boss');let n=e.kind==='boss'?8:e.kind==='brute'?3:1;for(let i=0;i<n;i++)emit(s.items,{x:e.x+(rnd(s)-.5)*28,y:e.y+(rnd(s)-.5)*15,v:e.kind==='boss'?5:3,age:0},MAX.items);dropCrystal(s,e);if(e.kind==='boss'){s.hostile=[];s.player.shield=Math.min(maxShield(s),s.player.shield+1);announce(s,'수호자 격파!')}}
 function impact(s,x,y,color='#ffe5aa',big=false){
  // Cosmetic particles never consume the gameplay RNG. Reserve 20 FX slots for explosions.
  if(s.fx.length>=MAX.fx-20)return;
@@ -134,27 +162,36 @@ function step(s,dt=STEP){
   if(!b.dead){b.x=ex;b.y=ey;if(b.x<-20||b.x>W+20||b.y<-25||b.y>H+25)b.dead=true}
  }
  for(const b of s.hostile){if(b.dead)continue;b.x+=b.vx*dt;b.y+=b.vy*dt;b.ttl-=dt;if(b.ttl<=0||b.x<-24||b.x>W+24||b.y<-30||b.y>H+25){b.dead=true;continue}if(distance(b,p)<b.r+p.r){b.dead=true;hitPlayer(s)}}
- for(const item of s.items){item.age+=dt;let n=distance(item,p),r=92+u.magnet*62;if(n<r||item.age>4.5){let a=Math.atan2(p.y-item.y,p.x-item.x),v=200+u.magnet*30;item.x+=Math.cos(a)*v*dt;item.y+=Math.sin(a)*v*dt}else item.y+=38*dt;if(distance(item,p)<20){item.dead=true;s.xp+=item.v}else if(item.age>10||item.y>H+20){item.dead=true;s.xp+=Math.floor(item.v/2)}}
+ for(const item of s.items){
+  item.age+=dt;let rare=!!item.reward,n=distance(item,p),r=92+u.magnet*62;
+  // Rare rewards must actually be collected; no automatic upgrade on expiry.
+  if(n<r||!rare&&item.age>4.5){let a=Math.atan2(p.y-item.y,p.x-item.x),v=200+u.magnet*30,travel=Math.min(n,v*dt);item.x+=Math.cos(a)*travel;item.y+=Math.sin(a)*travel}else item.y+=(rare?27:38)*dt;
+  if(distance(item,p)<(rare?22:20)&&s.phase==='play'){item.dead=true;if(rare)collectCrystal(s,item);else s.xp+=item.v}
+  else if(item.age> (rare?14:10)||item.y>H+20){item.dead=true;if(!rare)s.xp+=Math.floor(item.v/2)}
+ }
  for(const f of s.fx)f.life-=dt;s.enemies=s.enemies.filter(x=>!x.dead);s.shots=s.shots.filter(x=>!x.dead);s.hostile=s.hostile.filter(x=>!x.dead);s.items=s.items.filter(x=>!x.dead);s.fx=s.fx.filter(x=>x.life>0);
  if(s.phase!=='play')return;if(s.mode==='survival'&&s.time>=180){s.phase='clear';s.score+=1000;return}levelUp(s);if(s.phase==='play'&&!s.intermission&&!s.spawnLeft&&!s.enemies.length)finishWave(s)
 }
 function snapshot(s){return JSON.parse(JSON.stringify({...s,fx:[]}))}
 function restore(raw){try{
  if(!raw||raw.v!==1||!MODES[raw.mode]||!DIFF[raw.diff]||!SHIPS[raw.ship]||!['ready','play','upgrade','clear','over'].includes(raw.phase)||!Number.isInteger(raw.wave)||raw.wave<1||raw.wave>100000||typeof raw.id!=='string'||raw.id.length>80)return null;
- const s=JSON.parse(JSON.stringify(raw));if(!('drones' in s))s.drones=[];if(!Number.isInteger(s.seed)||s.seed<1||s.seed>4294967295||!Number.isInteger(s.rng)||s.rng<1||s.rng>4294967295)return null;for(const n of ['time','waveTime','spawnLeft','spawnClock','intermission','bossIndex','nextEnemyId','score','kills','combo','maxCombo','comboClock','xp','level','need','credits','lives','noticeT','shotsFired','hits'])if(!finite(s[n])||Math.abs(s[n])>1e9)return null;
+ const s=JSON.parse(JSON.stringify(raw));if(!('crystals' in s))s.crystals=0;if(!('boost' in s))s.boost=null;
+ if(!Number.isSafeInteger(s.crystals)||s.crystals<0||s.crystals>1e9)return null;
+ if(s.boost!==null){const b=s.boost;if(!b||!Object.hasOwn(CRYSTALS,b.key)||!['level','crystal'].includes(b.source)||!finite(b.at)||!Number.isInteger(b.level)||b.level<0||b.level>(b.key==='bonus'?500:UPGRADES[b.key].max))return null}
+ if(!('drones' in s))s.drones=[];if(!Number.isInteger(s.seed)||s.seed<1||s.seed>4294967295||!Number.isInteger(s.rng)||s.rng<1||s.rng>4294967295)return null;for(const n of ['time','waveTime','spawnLeft','spawnClock','intermission','bossIndex','nextEnemyId','score','kills','combo','maxCombo','comboClock','xp','level','need','credits','lives','noticeT','shotsFired','hits'])if(!finite(s[n])||Math.abs(s[n])>1e9)return null;
  if(s.time<0||s.score<0||s.level<1||s.lives<0||s.need<1||s.spawnLeft<0||s.spawnLeft>24)return null;
  if(!s.player||!['x','y','tx','ty','r','shield','inv','fire','drone','seek','pulse'].every(k=>finite(s.player[k])&&Math.abs(s.player[k])<100000)||s.player.x<0||s.player.x>W||s.player.y<0||s.player.y>H||s.player.pulse<0||s.player.pulse>100)return null;
  for(const [k,cap] of Object.entries(MAX)){if(!Array.isArray(s[k])||s[k].length>cap||!s[k].every(x=>x&&finite(x.x)&&finite(x.y)&&Math.abs(x.x)<3000&&Math.abs(x.y)<3000))return null}
  if(!s.enemies.every(e=>['wing','orb','brute','boss'].includes(e.kind)&&['hp','maxHp','r','age','fire','seed','baseX','baseY'].every(k=>finite(e[k]))&&Number.isInteger(e.id)&&e.hp>0&&e.maxHp>=e.hp&&e.r>0&&(e.kind!=='boss'||Number.isInteger(e.variant)&&BOSSES[e.variant])))return null;
- if(!s.shots.every(b=>['beam','drone','seek'].includes(b.kind)&&['vx','vy','damage','r','ttl','pierce','last'].every(k=>finite(b[k])))||!s.hostile.every(b=>['vx','vy','r','ttl'].every(k=>finite(b[k])))||!s.items.every(b=>finite(b.v)&&finite(b.age)))return null;
+ if(!s.shots.every(b=>['beam','drone','seek'].includes(b.kind)&&['vx','vy','damage','r','ttl','pierce','last'].every(k=>finite(b[k])))||!s.hostile.every(b=>['vx','vy','r','ttl'].every(k=>finite(b[k])))||!s.items.every(b=>finite(b.v)&&b.v>=0&&finite(b.age)&&b.age>=0&&(!Object.hasOwn(b,'reward')||Object.hasOwn(CRYSTALS,b.reward)&&b.v===0))||s.items.filter(b=>b.reward).length>1)return null;
  if(!s.upgrades||!Object.keys(UPGRADES).every(k=>Number.isInteger(s.upgrades[k])&&s.upgrades[k]>=0&&s.upgrades[k]<=UPGRADES[k].max)||!s.tech||!['power','guard','pulse'].every(k=>Number.isInteger(s.tech[k])&&s.tech[k]>=0&&s.tech[k]<=3))return null;
  if(!Array.isArray(s.choices)||s.choices.length>3||!s.choices.every(k=>UPGRADES[k]&&s.upgrades[k]<UPGRADES[k].max)||s.phase==='upgrade'&&!s.choices.length)return null;
  if(s.daily&&(!/^\d{4}-\d{2}-\d{2}$/.test(s.daily)||s.mode!=='classic'||s.diff!=='normal'||s.ship!=='nova'||Object.values(s.tech).some(x=>x)))return null;
  if(!s.drones.every(a=>['x','y','vx','vy','aim','fire'].every(k=>finite(a[k])&&Math.abs(a[k])<3000)&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H&&Number.isInteger(a.target)&&['escort','pursuit','guard','return'].includes(a.role)))return null;
  for(const b of s.shots){if(!('hitIds' in b))b.hitIds=b.last>=0?[b.last]:[];if(!Array.isArray(b.hitIds)||b.hitIds.length>3||!b.hitIds.every(Number.isSafeInteger)||new Set(b.hitIds).size!==b.hitIds.length)return null;}
  for(const e of s.enemies)if('hitFlash' in e&&(!finite(e.hitFlash)||e.hitFlash<0||e.hitFlash>.11))return null;
- syncDrones(s);s.fx=[];return s
+ syncDrones(s);refreshCrystals(s);s.fx=[];return s
  }catch{return null}}
 function record(p,s){if(!['clear','over'].includes(s.phase)||p.completed.includes(s.id))return false; if(s.time<1)return false;let k=s.daily?'daily|'+s.daily:s.mode+'|'+s.diff,r=p.records[k]||{best:0,wave:0,runs:0,wins:0,combo:0};r.best=Math.max(r.best,s.score);r.wave=Math.max(r.wave,s.wave);r.combo=Math.max(r.combo,s.maxCombo);r.runs++;if(s.phase==='clear'){r.wins++;p.totalWins++}p.records[k]=r;p.totalRuns++;p.totalKills+=s.kills;p.credits=money(p.credits+Math.min(400,s.credits+(s.phase==='clear'?30:0)));p.completed.push(s.id);p.completed=p.completed.slice(-100);return true}
-return {W,H,STEP,MAX,MODES,DIFF,SHIPS,BOSSES,UPGRADES,clamp,hash,today,profile,buy,create,start,step,setTarget,upgrade,pulse,snapshot,restore,record,maxShield};
+return {W,H,STEP,MAX,MODES,DIFF,SHIPS,BOSSES,UPGRADES,CRYSTALS,clamp,hash,today,profile,buy,create,start,step,setTarget,upgrade,pulse,snapshot,restore,record,maxShield};
 });
