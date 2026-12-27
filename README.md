@@ -1,5 +1,21 @@
-# STARFALL INFINITY V1.3 · BOSS EVOLUTION
-Existing V1.2 visuals, crystals, player capability caps, storage, PWA and layouts retained.
-Intuitive Korean upgrade names; left/right support drone lanes, distinct assigned threats.
-Five telegraphed boss specials, locked laser columns, one active special, pulse cancel, bounded late-game durability and shield recovery. Healing and daily boss patterns unchanged.
-Deploy all files at root. Verify starfall-v130.html?v=1.3.0, then replace Blogger body.
+# STARFALL INFINITY V1.3.1 — BOSS EVOLUTION / LASER IMPACT
+
+## 적용 방법
+이 ZIP은 V1.3.0 설치본에 적용하는 변경 파일 13개만 포함합니다.
+1. 압축을 푼 후 기존 GitHub 저장소 https://github.com/yesafrica-byte/bitevoyage-starfall/upload/main 의 루트에 13개 파일을 덮어쓰기합니다. ZIP 자체를 업로드하지 않습니다.
+2. GitHub Pages 배포 완료 후 https://yesafrica-byte.github.io/bitevoyage-starfall/starfall-v130.html?v=1.3.1 에서 상단 V1.3.1을 확인합니다.
+3. 기존 Blogger 본문은 수정하지 않습니다. 기존 게시글 https://www.bitevoyage.com/2026/12/online-space-shooter-starfall-infinity-free.html 에서 새로고침해 확인합니다. 기존 V1.3 iframe/브리지 주소와 호환됩니다. 업데이트가 지연되면 게임을 일시정지 후 새로고침하거나 탭을 닫고 다시 여세요. 저장 데이터를 삭제하지 마세요.
+4. 썸네일, 아이콘, 레이아웃, 광고, PWA manifest, 기존 저장 키는 변경하지 않습니다. 기존 전체 파일을 삭제하지 마세요.
+
+## 레이저 피해
+- 초보: 보호막 1칸. 중수·고수: 보호막 최대 2칸. 보호막이 1칸이면 1칸만 잃으며, 한 공격에서 보호막과 기체를 동시에 잃지 않습니다.
+- 보호막 0에서 피격 시 기체 1기 손실. 마지막 기체는 게임 종료. 생존 기체가 있으면 기존과 동일하게 보호막 1 복구.
+- 경고 단계는 무해, 활성 레이저 1회 최대 1번 피해, 무적 중 피해 없음, 레이저 회피와 NOVA PULSE 취소 유지.
+- 지원 드론이 레이저를 소거하지 못하는 기존 규칙 유지. 일반 탄막 및 힐링 모드 변경 없음.
+- 실제 피해 숫자, 국소 붉은 섬광/전기 스파크, 전용 효과음, 즉시 HUD 반영.
+- 전체 화면 점멸이나 흔들림 없이 효과 제한. 기존 음량/음소거 적용.
+
+## 검증
+전용 레이저 10개 테스트, 엔진/전투/크리스탈/보스/앱/음향/서비스 워커 회귀 테스트 통과.
+5모드 x 3난이도, 4144개 레이아웃 조합, 320/480px 렌더링, 기존 V1.3 진행 저장 복원, 브리지 호환성.
+최대 강화 인피니티 40섹터에서 각 난이도 3개 고정 시드 120초 시뮬레이션: 초보 정지 플레이는 이전과 동일 결과; 중수 회피 3/3 생존; 고수 회피 2/3 생존. 실제 체감 난이도 및 삼성 폴더블/태블릿 실기기 테스트는 배포 후 확인 필요.

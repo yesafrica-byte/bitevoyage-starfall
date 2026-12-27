@@ -78,7 +78,7 @@ function updateHazard(s,dt){
  if(h.phase==='warn'&&h.left<=0){h.phase='fire';h.total=h.xs.length?.60:.32;h.left=h.total;fireSpecial(s,e,h)}
  if(h.phase==='fire'){
    // Locked columns are not projectiles, so supporting drones cannot erase them.
-   if(h.xs.length&&!h.hit&&h.xs.some(x=>Math.abs(s.player.x-x)<h.width/2+s.player.r)&&s.phase==='play'&&s.player.inv<=0){h.hit=true;hitPlayer(s);}
+   if(h.left>0&&h.xs.length&&!h.hit&&h.xs.some(x=>Math.abs(s.player.x-x)<h.width/2+s.player.r)&&s.phase==='play'&&s.player.inv<=0){h.hit=true;hitPlayer(s,'laser');}
    if(h.left<=0||s.phase!=='play'){s.hazard=null;e.fire=Math.max(.55,e.fire)}
  }
 }
@@ -113,7 +113,28 @@ function collectCrystal(s,item){
  s.crystals++; // Count only collected rare crystals, never ordinary XP or expired specials.
  impact(s,s.player.x,s.player.y,CRYSTALS[key].color,true);
 }
-function hitPlayer(s){let p=s.player;if(p.inv>0)return;if(s.mode==='zen'){p.inv=1.1;burst(s,p.x,p.y,'#8ffff1');return}if(p.shield>0){p.shield--;p.inv=1.25;announce(s,'보호막 충격');burst(s,p.x,p.y,'#77f2ef');return}s.lives--;s.combo=0;p.inv=2;s.hostile=[];burst(s,p.x,p.y,'#ffb184',true);if(s.lives<=0)s.phase='over';else{s.player.shield=1;announce(s,'기체 회복 · '+s.lives+'기 남음')}}
+// Transient, capped VFX; never persisted or used as damage state.
+function laserImpact(s,loss,lifeLost=false){
+ const p=s.player,span=.68;
+ if(s.fx.length>=MAX.fx){const i=s.fx.findIndex(f=>f.kind==='impact');s.fx.splice(i<0?0:i,1)}
+ s.fx.push({kind:'laserHit',x:p.x,y:p.y,color:'#ff746e',life:span,max:span,size:42,seed:0,loss,lifeLost});
+ announce(s,lifeLost?'레이저 피격 · 기체 -1':'레이저 피격 · 보호막 -'+loss);
+}
+function hitPlayer(s,source='normal'){
+ let p=s.player;if(p.inv>0)return;
+ if(s.mode==='zen'){p.inv=1.1;burst(s,p.x,p.y,'#8ffff1');return}
+ const laser=source==='laser';
+ if(p.shield>0){
+  // No overflow into a life: even 1 remaining shield absorbs this entire hit.
+  const loss=Math.min(p.shield,laser&&s.diff!=='easy'?2:1);
+  p.shield-=loss;p.inv=1.25;
+  if(laser){rnd(s); /* Retain the legacy shield-burst RNG advance. */ laserImpact(s,loss)}else{announce(s,'보호막 충격');burst(s,p.x,p.y,'#77f2ef')}
+  return;
+ }
+ s.lives--;s.combo=0;p.inv=2;s.hostile=[];burst(s,p.x,p.y,'#ffb184',true);
+ if(s.lives<=0)s.phase='over';else{s.player.shield=1;announce(s,'기체 회복 · '+s.lives+'기 남음')}
+ if(laser)laserImpact(s,1,true);
+}
 function kill(s,e){if(e.dead)return;e.dead=true;s.kills++;s.combo=s.comboClock>0?s.combo+1:1;s.comboClock=2.6;s.maxCombo=Math.max(s.maxCombo,s.combo);let base=e.kind==='boss'?1200:e.kind==='brute'?110:65;s.score+=Math.round(base*(1+Math.min(20,s.combo)*.06));s.credits+=e.kind==='boss'?22:1;s.player.pulse=Math.min(100,s.player.pulse+(e.kind==='boss'?25:4));burst(s,e.x,e.y,e.kind==='boss'?BOSSES[e.variant].color:'#74edda',e.kind==='boss');let n=e.kind==='boss'?8:e.kind==='brute'?3:1;for(let i=0;i<n;i++)emit(s.items,{x:e.x+(rnd(s)-.5)*28,y:e.y+(rnd(s)-.5)*15,v:e.kind==='boss'?5:3,age:0},MAX.items);dropCrystal(s,e);if(e.kind==='boss'){s.hostile=[];s.hazard=null;if(!late(s)||s.diff==='easy')s.player.shield=Math.min(maxShield(s),s.player.shield+1);announce(s,'수호자 격파!')}}
 function impact(s,x,y,color='#ffe5aa',big=false){
  // Cosmetic particles never consume the gameplay RNG. Reserve 20 FX slots for explosions.

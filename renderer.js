@@ -79,6 +79,22 @@ for(let i=0;i<(s.drones||[]).length;i++){
  if(a.role==='guard'){c.strokeStyle='#8dffdfbb';c.lineWidth=1.1;c.beginPath();c.arc(a.x,a.y,12,0,Math.PI*2);c.stroke()}
 }
 for(const f of s.fx){c.globalAlpha=Math.max(0,f.life/f.max);let v=1-f.life/f.max;c.strokeStyle=f.color;
+ if(f.kind==='laserHit'){
+ const x=f.x,y=f.y,r=20+v*25,fade=1-v;
+ c.save();c.globalAlpha=fade;c.lineWidth=low?2:3;c.strokeStyle='#ff746e';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
+ c.fillStyle='rgba(255,76,81,'+(.18*fade)+')';c.beginPath();c.arc(x,y,24,0,Math.PI*2);c.fill();
+ c.strokeStyle='#fff1ca';c.lineWidth=1.8;
+ const n=low?4:8;
+ for(let j=0;j<n;j++){const a=j*Math.PI*2/n+.24,dx=Math.cos(a),dy=Math.sin(a),b=.35*(j%2?1:-1);
+  c.beginPath();c.moveTo(x+dx*14,y+dy*14);c.lineTo(x+dx*r*.62-dy*7*b,y+dy*r*.62+dx*7*b);
+  c.lineTo(x+dx*r*.79+dy*9*b,y+dy*r*.79-dx*9*b);c.lineTo(x+dx*(r+9),y+dy*(r+9));c.stroke();}
+ if(!low){c.fillStyle='#fff1da';for(let j=0;j<6;j++){const a=j*Math.PI/3+.15;c.fillRect(x+Math.cos(a)*(r+5)-1,y+Math.sin(a)*(r+5)-1,2,2)}}
+ const label=f.lifeLost?'기체 -1':'보호막 -'+f.loss;
+ c.globalAlpha=Math.min(1,fade*2.5);c.font='bold 16px "Noto Sans CJK KR","Malgun Gothic",sans-serif';c.textAlign='center';
+ const tx=Math.max(58,Math.min(W-58,x)),ty=y<140?y+54+v*10:y-40-v*10,w=Math.max(78,c.measureText(label).width+16);
+ c.fillStyle='#25101ce8';c.fillRect(tx-w/2,ty-17,w,24);c.strokeStyle='#ff8c7b';c.lineWidth=1;c.strokeRect(tx-w/2,ty-17,w,24);c.fillStyle='#ffe0cc';c.fillText(label,tx,ty);
+ c.restore();c.globalAlpha=1;continue;
+ }
  if(f.kind==='impact'){let x=f.x,y=f.y,r=2+v*f.size;
  c.fillStyle='#fff7d7';c.beginPath();c.arc(x,y,Math.max(1.1,3.5*(1-v)),0,Math.PI*2);c.fill();
  c.lineWidth=1.5;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
@@ -93,7 +109,12 @@ if(s.boost&&s.phase==='play'&&s.time-s.boost.at>=0&&s.time-s.boost.at<1.05){
  c.save();c.globalAlpha=Math.min(1,(1.05-age)/.22);c.font=LABEL_FONT;c.textAlign='center';let w=Math.min(142,c.measureText(label).width+20);
  c.fillStyle='#071725dd';c.fillRect(x-w/2,y-17,w,24);c.strokeStyle=d.color+'99';c.lineWidth=1;c.strokeRect(x-w/2,y-17,w,24);c.fillStyle=d.color;c.fillText(label,x,y);c.restore();}
 }
-if(s.noticeT>0&&s.phase==='play'&&s.hazard?.phase!=='warn'){c.fillStyle='#d5f9f0';c.textAlign='center';c.font='bold 15px sans-serif';c.fillText(s.notice,W/2,64)}
+if(s.noticeT>0&&s.phase==='play'&&s.hazard?.phase!=='warn'){
+ if(s.notice.startsWith('레이저 피격')){
+  c.save();c.font='bold 15px "Noto Sans CJK KR","Malgun Gothic",sans-serif';c.textAlign='center';const w=Math.min(350,c.measureText(s.notice).width+22);
+  c.fillStyle='#260f1de8';c.fillRect(W/2-w/2,45,w,25);c.strokeStyle='#ff8775';c.lineWidth=1;c.strokeRect(W/2-w/2,45,w,25);c.fillStyle='#ffe1ce';c.fillText(s.notice,W/2,63);c.restore();
+ }else{c.fillStyle='#d5f9f0';c.textAlign='center';c.font='bold 15px sans-serif';c.fillText(s.notice,W/2,64)}
+}
 paintHazard(s,low,t,true);
 }
 return {draw,sprites}}

@@ -15,6 +15,7 @@ case 'special':note(150,54,.32,.075,'sawtooth');rumble(.2,.075,700);break;
 case 'crystal':note(1080,1510,.11,.045,'sine');note(1470,1960,.17,.043,'triangle',.075);note(2300,1650,.13,.025,'sine',.16);break;
 case 'hit':if(ctx.currentTime-lastHit<.10)return;lastHit=ctx.currentTime;note(950,410,.055,.035,'triangle');break;
 case 'kill':note(360+Math.min(20,arg)*22,110,.105,.075,'triangle');note(110,57,.12,.038,'sine');break;
+case 'laserHit':note(260,72,.20,.09,'triangle');note(1900,470,.12,.065,'sawtooth',.015);rumble(.23,arg>=2?.15:.10,1800);break;
 case 'shield':note(760,280,.13,.065,'sine');note(310,540,.11,.035,'triangle',.03);break;
 case 'life':rumble(.25,.17,500);note(145,38,.28,.12,'triangle');break;
 case 'pulse':rumble(.32,.18,800);note(95,360,.29,.095,'sine');note(780,220,.24,.065,'triangle',.04);break;
