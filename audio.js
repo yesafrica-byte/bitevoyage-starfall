@@ -19,6 +19,7 @@ case 'laserHit':note(260,72,.20,.09,'triangle');note(1900,470,.12,.065,'sawtooth
 case 'shield':note(760,280,.13,.065,'sine');note(310,540,.11,.035,'triangle',.03);break;
 case 'life':rumble(.25,.17,500);note(145,38,.28,.12,'triangle');break;
 case 'pulse':rumble(.32,.18,800);note(95,360,.29,.095,'sine');note(780,220,.24,.065,'triangle',.04);break;
+case 'bossPhase':note(arg===3?145:235,85,.19,.07,'triangle');note(arg===3?420:620,180,.17,.045,'sawtooth',.045);break;
 case 'boss':note(96,66,.4,.1,'triangle');note(132,98,.37,.08,'triangle',.23);note(160,95,.35,.08,'sine',.45);break;
 case 'bosskill':rumble(.36,.23,550);note(160,37,.38,.16,'triangle');[0,4,7,12].forEach((x,i)=>note(midi(60+x),midi(60+x),.22,.045,'sine',.10+i*.10));break;
 case 'upgrade':case 'level':case 'start':[0,4,7,12].forEach((x,i)=>note(midi((type==='start'?57:60)+x),midi((type==='start'?57:60)+x),.155,.045,'triangle',i*.065));break;

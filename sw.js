@@ -1,6 +1,6 @@
 'use strict';
-const VERSION='1.3.1',CACHE='bv-starfall-'+VERSION;
-const FILES=['./index.html','./starfall-v130.html','./starfall-v120.html','./starfall-v110.html','./style.css?v=1.3.1','./config.js?v=1.3.1','./engine.js?v=1.3.1','./renderer.js?v=1.3.1','./layout.js?v=1.3.1','./app.js?v=1.3.1','./audio.js?v=1.3.1','./manifest.webmanifest','./install.html','./install.js?v=1.3.1','./launch.html','./launch.js?v=1.3.1','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable.png','./thumbnail.png','./blogger-style.css?v=1.3.1','./blogger-bridge-v130.js?v=1.3.0'];
+const VERSION='1.4.0',CACHE='bv-starfall-'+VERSION;
+const FILES=['./index.html','./starfall-v130.html','./starfall-v120.html','./starfall-v110.html','./style.css?v=1.4.0','./config.js?v=1.4.0','./engine.js?v=1.4.0','./renderer.js?v=1.4.0','./layout.js?v=1.4.0','./app.js?v=1.4.0','./audio.js?v=1.4.0','./manifest.webmanifest','./install.html','./install.js?v=1.4.0','./launch.html','./launch.js?v=1.4.0','./icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable.png','./thumbnail.png','./blogger-style.css?v=1.4.0','./blogger-bridge-v130.js?v=1.3.0'];
 const urls=()=>FILES.map(x=>new URL(x,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(urls().map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('bv-starfall-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

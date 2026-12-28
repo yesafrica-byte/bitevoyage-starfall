@@ -29,9 +29,40 @@ function maxShield(s){return 1+SHIPS[s.ship].armor+s.tech.guard+s.upgrades.shiel
 // Late-game scaling is capped; early classic, daily and healing keep their original balance.
 function late(s){return !s.daily&&(s.mode==='endless'&&s.wave>=20||s.mode==='survival'&&s.wave>=12)}
 function specialEnabled(s){return !s.daily&&s.mode!=='zen'&&(s.mode==='boss'||s.mode==='classic'&&s.wave>=6||s.mode==='endless'&&s.wave>=8||s.mode==='survival'&&s.wave>=8)}
-function bossHP(s){const base=(58+s.wave*14)*(s.mode==='boss'?1.15:1)*DIFF[s.diff].hp;
- if(late(s))return Math.round(Math.min(820,Math.min(540,base)+Math.max(0,Math.min(190,(s.wave-18)*4))*(s.diff==='easy'?.8:s.diff==='hard'?1.25:1)));
+// V1.4: fixed sector scaling, not dependent on player upgrades. Timed survival,
+ // daily/healing and first boss of classic/endless/boss rush keep their old balance.
+function ascension(s){return !s.daily&&(s.mode==='endless'&&s.wave>=8||s.mode==='classic'&&s.wave>=6||s.mode==='boss'&&s.wave>=2)}
+function legacyBossHP(s,diff=s.diff){const base=(58+s.wave*14)*(s.mode==='boss'?1.15:1)*DIFF[diff].hp;
+ if(late(s))return Math.round(Math.min(820,Math.min(540,base)+Math.max(0,Math.min(190,(s.wave-18)*4))*(diff==='easy'?.8:diff==='hard'?1.25:1)));
  return Math.min(540,Math.round(base*(s.mode==='boss'?1.12:1)));
+}
+function endlessBonus(w){
+ const anchors=[[8,12],[12,40],[16,88],[20,100],[40,150],[80,158]];
+ for(let i=1;i<anchors.length;i++){const [a,x]=anchors[i-1],[b,y]=anchors[i];if(w<=b)return Math.round(x+(y-x)*(w-a)/(b-a))}
+ return 158;
+}
+function bossHP(s){
+ const old=legacyBossHP(s);if(!ascension(s))return old;
+ const weight=s.diff==='easy'?1:s.diff==='normal'?.60:.35;
+ if(s.mode==='endless'){
+  const bonus=endlessBonus(s.wave),easy=legacyBossHP(s,'easy')+bonus;
+  // Preserve monotonic HP across difficulties even once the old HP curve flattens.
+  const normal=Math.max(legacyBossHP(s,'normal')+Math.round(bonus*.60),easy+10);
+  return s.diff==='easy'?easy:s.diff==='normal'?normal:Math.max(old+Math.round(bonus*.35),normal+10);
+ }
+ const rate=s.mode==='classic'?Math.min(.16,.055+(s.wave-6)*.0175):Math.min(.16,.075+(s.wave-2)*.025);
+ return Math.round(old*(1+rate*weight));
+}
+function bossStage(s,e){
+ if(!e||e.kind!=='boss'||!ascension(s))return 0;
+ const f=e.hp/e.maxHp;return f<=.30?3:f<=.60?2:1;
+}
+function bossInterval(s,e){
+ const stage=bossStage(s,e),base=e.hp<e.maxHp*.5?.77:1.1;
+ // Middle phase adds existing denser patterns, not extra projectile families.
+ // High difficulties already have fast cadence; phase 3 only modestly shortens it.
+ const cadence=stage===3?(s.diff==='easy'?.70:s.diff==='normal'?.74:.76):stage===2?Math.min(base,.87):base;
+ return Math.max(.38,cadence/DIFF[s.diff].fire);
 }
 function beginWave(s){
  s.waveTime=0;s.spawnClock=.45;s.intermission=0;s.hostile=[];s.shots=[];s.hazard=null;
@@ -43,7 +74,7 @@ function setTarget(s,x,y){if(!finite(x)||!finite(y))return;s.player.tx=clamp(x,1
 function spawn(s){let pattern=(s.wave-1)%5,idx=s.spawnLeft,k=rnd(s),kind=k>.83?'brute':k>.49?'orb':'wing',x=pattern===0?60+(idx%7)*60:pattern===1?(idx%2?65:W-65):pattern===2?50+rnd(s)*(W-100):pattern===3?W/2+Math.sin(idx*.93)*165:45+rnd(s)*(W-90);let y=-24-rnd(s)*35,hp=Math.round((kind==='brute'?9:kind==='orb'?4:2)*DIFF[s.diff].hp*(1+Math.min(s.wave,40)*.065)*(late(s)?1+Math.min(s.diff==='easy'?.08:.14,(s.wave-16)*.003):1));emit(s.enemies,{id:s.nextEnemyId++,kind,x,y,baseX:x,baseY:78+(idx%4)*40,r:kind==='brute'?19:kind==='orb'?14:12,hp,maxHp:hp,age:0,fire:1.1+rnd(s)*1.1,seed:rnd(s)*6.28,pattern},MAX.enemies)}
 function fire(s,e,a,speed,r=4){emit(s.hostile,{x:e.x,y:e.y+e.r*.55,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r,ttl:7},MAX.hostile)}
 function targeted(s,e,count,spread,speed){let a=Math.atan2(s.player.y-e.y,s.player.x-e.x);for(let i=0;i<count;i++)fire(s,e,a+(i-(count-1)/2)*spread,speed,4)}
-function bossFire(s,e){let d=DIFF[s.diff],k=e.variant,phase=e.hp<e.maxHp*.5?1:0,v=(115+Math.min(s.wave,24)*2)*d.speed;const t=e.age;
+function bossFire(s,e){let d=DIFF[s.diff],k=e.variant,phase=(bossStage(s,e)>=2||e.hp<e.maxHp*.5)?1:0,v=(115+Math.min(s.wave,24)*2)*d.speed;const t=e.age;
  if(k===0){for(let i=0;i<(phase?12:8);i++)fire(s,e,t*.55+i*Math.PI*2/(phase?12:8),v,4);targeted(s,e,3,.19,v*1.4)}
  if(k===1){for(let i=0;i<7;i++)fire(s,e,Math.PI*.16+i*Math.PI*.112,v*1.35,5);if(phase)targeted(s,e,5,.16,v)}
  if(k===2){for(let i=0;i<(phase?4:3);i++){let a=Math.PI/2+(i-1.5)*.25+Math.sin(t*.8)*.3;fire(s,e,a,v*1.4,5)}targeted(s,e,1,.1,v*1.7)}
@@ -61,6 +92,7 @@ function prepareHazard(s,e){
  s.hazard={owner:e.id,seq:e.specialCount,type,phase:'warn',left:warn,total:warn,xs,width,angle,hit:false,rage};
  // Cooldown starts only after this pattern finishes. No simultaneous special hazards.
  e.specialClock=late(s)?(rage?5.1:6.4)+(s.diff==='easy'?.9:s.diff==='hard'?-.6:0):(rage?5.2:6.2);
+ if(ascension(s)&&rage)e.specialClock=Math.max(4.1,e.specialClock-(s.diff==='easy'?.55:s.diff==='normal'?.30:.10));
 }
 function fireSpecial(s,e,h){
  const speed=DIFF[s.diff].speed;
@@ -72,7 +104,7 @@ function updateHazard(s,dt){
  const e=s.enemies.find(e=>e.kind==='boss'&&!e.dead&&e.y>=100);
  if(!e||!specialEnabled(s)||s.phase!=='play'){s.hazard=null;return}
  if(s.hazard&&s.hazard.owner!==e.id)s.hazard=null;
- if(!s.hazard){if(!finite(e.specialClock))e.specialClock=late(s)?2.2:2.8;
+ if(!s.hazard){if(!finite(e.specialClock))e.specialClock=ascension(s)?(s.diff==='easy'?1.45:s.diff==='normal'?1.80:2.00):(late(s)?2.2:2.8);
     e.specialClock-=dt;if(e.specialClock<=0)prepareHazard(s,e);return;}
  const h=s.hazard;h.left-=dt;
  if(h.phase==='warn'&&h.left<=0){h.phase='fire';h.total=h.xs.length?.60:.32;h.left=h.total;fireSpecial(s,e,h)}
@@ -135,16 +167,21 @@ function hitPlayer(s,source='normal'){
  if(s.lives<=0)s.phase='over';else{s.player.shield=1;announce(s,'기체 회복 · '+s.lives+'기 남음')}
  if(laser)laserImpact(s,1,true);
 }
-function kill(s,e){if(e.dead)return;e.dead=true;s.kills++;s.combo=s.comboClock>0?s.combo+1:1;s.comboClock=2.6;s.maxCombo=Math.max(s.maxCombo,s.combo);let base=e.kind==='boss'?1200:e.kind==='brute'?110:65;s.score+=Math.round(base*(1+Math.min(20,s.combo)*.06));s.credits+=e.kind==='boss'?22:1;s.player.pulse=Math.min(100,s.player.pulse+(e.kind==='boss'?25:4));burst(s,e.x,e.y,e.kind==='boss'?BOSSES[e.variant].color:'#74edda',e.kind==='boss');let n=e.kind==='boss'?8:e.kind==='brute'?3:1;for(let i=0;i<n;i++)emit(s.items,{x:e.x+(rnd(s)-.5)*28,y:e.y+(rnd(s)-.5)*15,v:e.kind==='boss'?5:3,age:0},MAX.items);dropCrystal(s,e);if(e.kind==='boss'){s.hostile=[];s.hazard=null;if(!late(s)||s.diff==='easy')s.player.shield=Math.min(maxShield(s),s.player.shield+1);announce(s,'수호자 격파!')}}
+function bossFX(s,e,kind,stage=0){
+ const life=kind==='bossDefeat'?1.18:.62;
+ if(s.fx.length>=MAX.fx){const i=s.fx.findIndex(f=>f.kind==='impact'||f.kind==='bossPhase');s.fx.splice(i<0?0:i,1)}
+ s.fx.push({kind,x:e.x,y:e.y,stage,color:kind==='bossDefeat'?BOSSES[e.variant].color:stage===3?'#ff746f':'#ffd18a',life,max:life,size:kind==='bossDefeat'?125:64,seed:e.id*.71});
+}
+function kill(s,e){if(e.dead)return;e.dead=true;s.kills++;s.combo=s.comboClock>0?s.combo+1:1;s.comboClock=2.6;s.maxCombo=Math.max(s.maxCombo,s.combo);let base=e.kind==='boss'?1200:e.kind==='brute'?110:65;s.score+=Math.round(base*(1+Math.min(20,s.combo)*.06));s.credits+=e.kind==='boss'?22:1;s.player.pulse=Math.min(100,s.player.pulse+(e.kind==='boss'?25:4));if(e.kind==='boss'&&ascension(s)){rnd(s);bossFX(s,e,'bossDefeat')}else burst(s,e.x,e.y,e.kind==='boss'?BOSSES[e.variant].color:'#74edda',e.kind==='boss');let n=e.kind==='boss'?8:e.kind==='brute'?3:1;for(let i=0;i<n;i++)emit(s.items,{x:e.x+(rnd(s)-.5)*28,y:e.y+(rnd(s)-.5)*15,v:e.kind==='boss'?5:3,age:0},MAX.items);dropCrystal(s,e);if(e.kind==='boss'){s.hostile=[];s.hazard=null;if(!late(s)||s.diff==='easy')s.player.shield=Math.min(maxShield(s),s.player.shield+1);announce(s,'수호자 격파!')}}
 function impact(s,x,y,color='#ffe5aa',big=false){
  // Cosmetic particles never consume the gameplay RNG. Reserve 20 FX slots for explosions.
  if(s.fx.length>=MAX.fx-20)return;
  const life=big?.26:.19;
  emit(s.fx,{kind:'impact',x,y,color,life,max:life,size:big?24:14,seed:(Math.sin(x*12.9898+y*78.233+s.time*5)*43758.5453)%6.283},MAX.fx);
 }
-function damage(s,e,n,point){if(e.dead)return;e.hp-=n;s.hits++;e.hitFlash=.11;
+function damage(s,e,n,point){if(e.dead)return;const was=bossStage(s,e);e.hp-=n;s.hits++;e.hitFlash=.11;
  if(point){let dx=point.x-e.x,dy=point.y-e.y,d=Math.hypot(dx,dy)||1,r=Math.min(d,e.r*.93);impact(s,e.x+dx/d*r,e.y+dy/d*r,point.kind==='drone'?'#83ffdc':point.kind==='seek'?'#e2b8ff':'#fff0b7',e.kind==='boss')}
- if(e.hp<=0)kill(s,e)
+ if(e.hp<=0)kill(s,e);else if(was&&bossStage(s,e)>was)bossFX(s,e,'bossPhase',bossStage(s,e))
 }
 // Return the earliest point of contact along this frame's projectile segment.
 function segmentHit(x,y,ex,ey,cx,cy,r){
@@ -199,7 +236,7 @@ function updateDrones(s,dt){
  }
 }
 function pulse(s){if(s.phase!=='play'||s.player.pulse<100)return false;s.player.pulse=0;s.player.inv=Math.max(s.player.inv,1.2);s.hostile=[];if(s.hazard){let e=s.enemies.find(e=>e.id===s.hazard.owner);if(e)e.specialClock=Math.max(3,e.specialClock||0);s.hazard=null;}for(const e of s.enemies)damage(s,e,e.kind==='boss'?16:12);burst(s,W/2,H*.58,'#81fff1',true);announce(s,'NOVA PULSE · 탄막 소거');return true}
-function finishWave(s){if(s.phase!=='play')return;let win=(s.daily&&s.wave>=6)||(s.mode==='classic'&&s.wave>=12)||(s.mode==='boss'&&s.wave>=5);if(win){s.phase='clear';s.score+=500+s.lives*100;return}s.wave++;s.hazard=null;s.player.pulse=Math.min(100,s.player.pulse+12);if(!late(s)||s.diff!=='hard'||s.wave%2===0)s.player.shield=Math.min(maxShield(s),s.player.shield+1);s.intermission=1.25;s.spawnLeft=0;s.hostile=[];announce(s,'SECTOR '+s.wave+' 준비')}
+function finishWave(s){if(s.phase!=='play')return;let win=(s.daily&&s.wave>=6)||(s.mode==='classic'&&s.wave>=12)||(s.mode==='boss'&&s.wave>=5);if(win){s.phase='clear';s.score+=500+s.lives*100;return}s.wave++;s.hazard=null;s.player.pulse=Math.min(100,s.player.pulse+12);if(!late(s)||s.diff!=='hard'||s.wave%2===0)s.player.shield=Math.min(maxShield(s),s.player.shield+1);s.intermission=1.25;s.spawnLeft=0;s.hostile=[];if(!s.fx.some(f=>f.kind==='bossDefeat'))announce(s,'SECTOR '+s.wave+' 준비')}
 function step(s,dt=STEP){
  if(s.phase!=='play')return;dt=clamp(finite(dt)?dt:STEP,0,.05);let p=s.player,u=s.upgrades,d=DIFF[s.diff];s.time+=dt;s.waveTime+=dt;s.noticeT=Math.max(0,s.noticeT-dt);s.comboClock=Math.max(0,s.comboClock-dt);if(!s.comboClock)s.combo=0;p.inv=Math.max(0,p.inv-dt);p.pulse=Math.min(100,p.pulse+dt*(1.45+s.tech.pulse*.32));let dx=p.tx-p.x,dy=p.ty-p.y,dist=Math.hypot(dx,dy),max=SHIPS[s.ship].speed*dt;if(dist>0){const f=Math.min(1,max/dist);p.x+=dx*f;p.y+=dy*f}
  if(s.intermission>0){s.intermission-=dt;if(s.intermission<=0)beginWave(s)}
@@ -207,7 +244,7 @@ function step(s,dt=STEP){
  p.fire-=dt;if(p.fire<=0){shoot(s);p.fire=Math.max(.085,.245-u.rapid*.032)}
  p.drone=0;
  p.seek-=dt;if(u.homing>0&&p.seek<=0){playerShot(s,p.x,p.y-10,0,-350,.95+u.homing*.45,'seek',0);p.seek=Math.max(.25,.87-u.homing*.16)}
- for(const e of s.enemies){if(e.dead)continue;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);e.age+=dt;let speed=d.speed;if(e.kind==='boss'){e.y=Math.min(117,e.y+dt*83);e.x=W/2+Math.sin(e.age*(e.variant===3?.95:.62))*((e.variant===1)?95:124);if(e.y>=100&&!s.hazard){e.fire-=dt;if(e.fire<=0){bossFire(s,e);e.fire=Math.max(.38,(e.hp<e.maxHp*.5?.77:1.1)/d.fire)}}}else{
+ for(const e of s.enemies){if(e.dead)continue;e.hitFlash=Math.max(0,(e.hitFlash||0)-dt);e.age+=dt;let speed=d.speed;if(e.kind==='boss'){e.y=Math.min(117,e.y+dt*83);e.x=W/2+Math.sin(e.age*(e.variant===3?.95:.62))*((e.variant===1)?95:124);if(e.y>=100&&!s.hazard){e.fire-=dt;if(e.fire<=0){bossFire(s,e);e.fire=bossInterval(s,e)}}}else{
  let target=e.baseY;e.y+=dt*(e.kind==='brute'?69:95)*speed;if(e.age<2.5)e.y=Math.min(target,e.y);if(e.age>=2.5)e.y+=dt*22*speed;
  e.x=clamp(e.baseX+Math.sin(e.age*(e.pattern===1?1.6:1.05)+e.seed)*(e.pattern===2?48:30),e.r,W-e.r);if(e.y>H+30){e.dead=true;continue}
  e.fire-=dt;if(e.y>24&&e.y<H-75&&e.fire<=0){targeted(s,e,e.kind==='brute'?3:1,.22,(e.kind==='orb'?178:147)*speed);e.fire=(e.kind==='brute'?1.8:2.7)/d.fire}
@@ -262,5 +299,5 @@ function restore(raw){try{
  syncDrones(s);refreshCrystals(s);s.fx=[];return s
  }catch{return null}}
 function record(p,s){if(!['clear','over'].includes(s.phase)||p.completed.includes(s.id))return false; if(s.time<1)return false;let k=s.daily?'daily|'+s.daily:s.mode+'|'+s.diff,r=p.records[k]||{best:0,wave:0,runs:0,wins:0,combo:0};r.best=Math.max(r.best,s.score);r.wave=Math.max(r.wave,s.wave);r.combo=Math.max(r.combo,s.maxCombo);r.runs++;if(s.phase==='clear'){r.wins++;p.totalWins++}p.records[k]=r;p.totalRuns++;p.totalKills+=s.kills;p.credits=money(p.credits+Math.min(400,s.credits+(s.phase==='clear'?30:0)));p.completed.push(s.id);p.completed=p.completed.slice(-100);return true}
-return {W,H,STEP,MAX,MODES,DIFF,SHIPS,BOSSES,UPGRADES,CRYSTALS,HAZARD_NAMES,clamp,hash,today,profile,buy,create,start,step,setTarget,upgrade,pulse,snapshot,restore,record,maxShield};
+return {W,H,STEP,MAX,MODES,DIFF,SHIPS,BOSSES,UPGRADES,CRYSTALS,HAZARD_NAMES,bossStage,clamp,hash,today,profile,buy,create,start,step,setTarget,upgrade,pulse,snapshot,restore,record,maxShield};
 });

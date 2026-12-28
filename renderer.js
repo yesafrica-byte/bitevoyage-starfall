@@ -51,7 +51,17 @@ for(const b of s.shots){
  if(!low&&b.kind==='seek'){c.fillStyle='#e6bcff';c.beginPath();c.arc(b.x,b.y,2.8,0,Math.PI*2);c.fill()}
 }
 for(const e of s.enemies){if(e.dead)continue;let boss=e.kind==='boss',k=boss?'boss'+e.variant:e.kind,size=boss?145:e.r*3.3;
+ const stage=boss?ENGINE.bossStage(s,e):0;
+ if(stage===3&&!low)glow(c,e.x,e.y,68,'#ff4f6348');
  sprite(k,e.x,e.y,size);
+ if(stage>=2){
+  c.save();const color=stage===3?'#ff746f':'#ffd18a',r=stage===3?51:46,rot=t*.7;
+  if(stage===3&&!low)glow(c,e.x,e.y,36,'#ff5e6b66');
+  c.strokeStyle=color;c.lineWidth=stage===3?2.4:1.6;c.globalAlpha=stage===3?.80:.64;
+  for(let j=0;j<3;j++){let a=rot+j*Math.PI*2/3;c.beginPath();c.arc(e.x,e.y,r,a,a+.69);c.stroke()}
+  if(stage===3){c.globalAlpha=.66;c.strokeStyle='#ffc3a1';c.lineWidth=1.8;c.beginPath();c.ellipse(e.x,e.y,16,21,0,0,Math.PI*2);c.stroke()}
+  c.restore();
+ }
  if(e.hitFlash>0){c.globalAlpha=Math.min(.60,e.hitFlash/.11*.65);c.drawImage(highlights[k],e.x-size/2,e.y-size/2,size,size);c.globalAlpha=1}
  let hp=e.hp/e.maxHp;
  if(hp<.42){let wobble=Math.sin(t*23+e.id),sx=e.x+e.r*.45,sy=e.y-e.r*.28;
@@ -79,6 +89,20 @@ for(let i=0;i<(s.drones||[]).length;i++){
  if(a.role==='guard'){c.strokeStyle='#8dffdfbb';c.lineWidth=1.1;c.beginPath();c.arc(a.x,a.y,12,0,Math.PI*2);c.stroke()}
 }
 for(const f of s.fx){c.globalAlpha=Math.max(0,f.life/f.max);let v=1-f.life/f.max;c.strokeStyle=f.color;
+ if(f.kind==='bossPhase'||f.kind==='bossDefeat'){
+  const x=f.x,y=f.y,fade=1-v,defeat=f.kind==='bossDefeat',r=defeat?19+v*115:30+v*45;
+  c.save();c.globalAlpha=fade*.85;
+  if(!low&&defeat)glow(c,x,y,65+v*35,'#ffb77475');
+  c.strokeStyle=f.color;c.lineWidth=defeat?3.3:2.5;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
+  if(defeat){
+   c.strokeStyle='#ffdba2';c.lineWidth=2;c.beginPath();c.arc(x,y,Math.max(4,r*.67),0,Math.PI*2);c.stroke();
+   c.globalAlpha=fade*.85;c.fillStyle='#fff2c4';c.beginPath();c.arc(x,y,7+16*fade,0,Math.PI*2);c.fill();
+   const n=low?6:16;
+   for(let j=0;j<n;j++){let a=f.seed+j*Math.PI*2/n,dist=(.39+.57*((j*5)%7)/6)*r,px=x+Math.cos(a)*dist,py=y+Math.sin(a)*dist;
+    c.save();c.translate(px,py);c.rotate(a+v*2);c.fillStyle=j%3===0?'#fff0c9':j%3===1?f.color:'#ff956d';c.fillRect(-3,-1.3,5+3*fade,2.6);c.restore();}
+  }
+  c.restore();c.globalAlpha=1;continue;
+ }
  if(f.kind==='laserHit'){
  const x=f.x,y=f.y,r=20+v*25,fade=1-v;
  c.save();c.globalAlpha=fade;c.lineWidth=low?2:3;c.strokeStyle='#ff746e';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();
@@ -101,7 +125,16 @@ for(const f of s.fx){c.globalAlpha=Math.max(0,f.life/f.max);let v=1-f.life/f.max
  for(let j=0;j<(low?3:6);j++){let a=f.seed+j*Math.PI*2/(low?3:6);c.beginPath();c.moveTo(x+Math.cos(a)*r*.42,y+Math.sin(a)*r*.42);c.lineTo(x+Math.cos(a)*r*1.23,y+Math.sin(a)*r*1.23);c.stroke()}
  c.globalAlpha=1;continue}
  c.lineWidth=2;c.beginPath();c.arc(f.x,f.y,4+v*f.size,0,Math.PI*2);c.stroke();if(!low){for(let j=0;j<7;j++){let a=f.seed+j*.897;c.fillStyle=f.color;let x=f.x+Math.cos(a)*v*f.size,y=f.y+Math.sin(a)*v*f.size;c.save();c.translate(x,y);c.rotate(a+v*2);c.fillRect(-2,-1,f.size>30?7:4,2.5);c.restore()}}c.globalAlpha=1}
-let boss=s.enemies.find(e=>e.kind==='boss');if(boss){c.fillStyle='#06121de6';c.fillRect(48,12,384,29);c.fillStyle='#31425c';c.fillRect(63,31,354,4);c.fillStyle=boss.hp<boss.maxHp*.5?'#ff9b80':colors[boss.variant];c.fillRect(63,31,354*boss.hp/boss.maxHp,4);c.textAlign='center';c.font='bold 12px sans-serif';c.fillText(['HELIX WARDEN','EMBER CROWN','TIDAL ORACLE','ONYX MIRAGE','ZENITH PRIME'][boss.variant],W/2,25)}
+let boss=s.enemies.find(e=>e.kind==='boss');if(boss){
+ const stage=ENGINE.bossStage(s,boss),color=stage===3?'#ff746f':stage===2?'#ffd18a':boss.hp<boss.maxHp*.5?'#ff9b80':colors[boss.variant];
+ c.fillStyle='#06121de6';c.fillRect(48,12,384,29);c.fillStyle='#31425c';c.fillRect(63,31,354,4);
+ c.fillStyle=color;c.fillRect(63,31,354*Math.max(0,boss.hp/boss.maxHp),4);
+ c.font='bold 12px sans-serif';
+ if(stage){c.textAlign='left';c.fillText(ENGINE.BOSSES[boss.variant].name,63,25);
+  c.textAlign='right';c.font='bold 12px "Noto Sans CJK KR","Malgun Gothic",sans-serif';c.fillText(['','1 · 일반','2 · 강화','3 · 폭주'][stage],417,25);
+  c.fillStyle='#dbe8ed99';for(const f of [.3,.6])c.fillRect(63+354*f-1,30,2,6)
+ }else{c.textAlign='center';c.fillText(ENGINE.BOSSES[boss.variant].name,W/2,25)}
+}
 if(s.boost&&s.phase==='play'&&s.time-s.boost.at>=0&&s.time-s.boost.at<1.05){
  const b=s.boost,d=CRYSTALS[b.key],age=s.time-b.at,MAXED=b.key!=='bonus'&&b.level>0&&b.level===ENGINE.UPGRADES[b.key].max;
  if(d){const label=b.key==='bonus'?'보너스 +500점':d.label+' +1'+(MAXED?' · MAX':'');
